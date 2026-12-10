@@ -9,15 +9,22 @@
 # All generated files (flex/bison output, objects, the binary) go into build/,
 # so src/ only ever contains hand-written sources.
 
-CC     ?= gcc
+# Use gcc unless CC is set on the command line or in the environment
+# (make's built-in default for CC is "cc", so "CC ?= gcc" would never apply).
+ifeq ($(origin CC),default)
+CC := gcc
+endif
 FLEX   ?= flex
 BISON  ?= bison
 
 BUILD  := build
 TARGET := $(BUILD)/jsonc
 
+# -D_POSIX_C_SOURCE: strict -std=c11 hides POSIX functions such as fileno()
+# (called by the flex-generated scanner) and strdup(); GCC 14+ makes the
+# resulting implicit declarations a hard error.
 CFLAGS ?= -O0
-CFLAGS += -std=c11 -Wall -Wextra -g -Iinclude -I$(BUILD) $(EXTRA_CFLAGS)
+CFLAGS += -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -g -Iinclude -I$(BUILD) $(EXTRA_CFLAGS)
 BISONFLAGS ?=
 
 # Hand-written C sources in src/ (anything except the .l/.y inputs).

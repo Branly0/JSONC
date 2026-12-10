@@ -18,7 +18,8 @@ core
 core.*
 vgcore.*
 
-# Editors / OS
+# Editors / OS (incl. LibreOffice lock files, created while a document is open)
+.~lock.*#
 .vscode/
 .idea/
 *.swp

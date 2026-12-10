@@ -57,6 +57,7 @@ To add a test, drop a `.json` file into the right folder. No registration is nee
 │   ├── invalid/       inputs that must be rejected
 │   └── run_tests.sh   test runner
 ├── docs/              report, slides, design notes
+│   └── tasks/         one brief per team task (start with tasks/README.md)
 ├── build/             generated files and the binary (git-ignored)
 ├── CONTEXT.md         project context and open decisions
 └── CLAUDE.md          working rules for AI-assisted sessions
