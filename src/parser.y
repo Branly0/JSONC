@@ -1,25 +1,57 @@
-/*
- * ========================================================================
- *  THROWAWAY SMOKE-TEST PARSER -- NOT THE REAL JSONC GRAMMAR.
- *  It only exists to prove flex + bison + gcc build together via the
- *  Makefile. The only accepted input is "{}".
- *  Replace this whole file when implementing the real grammar (Module 4).
- * ========================================================================
- */
+
 %{
 #include <stdio.h>
+#include <stdlib.h>
+#include "ast.h"
 
 int yylex(void);
 void yyerror(const char *msg);
 %}
 
-%token SMOKE_LBRACE SMOKE_RBRACE SMOKE_UNKNOWN
+/* Track token positions */
+%locations
+
+/* Semantic values */
+%union {
+    char *text;
+    AstNode *node;
+}
+
+/* JSON punctuation */
+%token LBRACE RBRACE
+%token LBRACKET RBRACKET
+%token COLON COMMA
+
+/* JSON values */
+%token <text> STRING
+%token <text> NUMBER
+%token TRUE FALSE NULL_TOKEN
+
+/* AST node types for grammar rules */
+%type <node> object
+
+%start input
 
 %%
-input : SMOKE_LBRACE SMOKE_RBRACE ;
+
+/* Temporary grammar until the complete parser is implemented */
+input:
+    object
+    ;
+
+object:
+    LBRACE RBRACE
+    {
+        $$ = ast_new_object(@1.first_line, @1.first_column);
+
+        if ($$ == NULL)
+            YYABORT;
+    }
+    ;
+
 %%
 
 void yyerror(const char *msg)
 {
-    fprintf(stderr, "smoke parser: %s\n", msg);
+    fprintf(stderr, "parser error: %s\n", msg);
 }
