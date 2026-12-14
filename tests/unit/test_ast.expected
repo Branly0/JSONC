@@ -1,0 +1,8 @@
+OBJECT 1:1
+  MEMBER "port" 1:3
+    NUMBER 8080 1:11
+  MEMBER "tags" 1:17
+    ARRAY 1:25
+      STRING "a" 1:26
+      STRING "b" 1:31
+      
