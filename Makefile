@@ -35,6 +35,8 @@ OBJS     := $(patsubst src/%.c,$(BUILD)/%.o,$(C_SRCS)) $(GEN_SRCS:.c=.o)
 
 .PHONY: all clean test debug unit
 
+all: $(TARGET)
+
 unit: $(BUILD)/test_ast $(BUILD)/check_ast
 	./$(BUILD)/test_ast > $(BUILD)/test_ast.actual
 	./$(BUILD)/check_ast
@@ -44,7 +46,7 @@ $(BUILD)/test_ast: tests/unit/test_ast.c $(BUILD)/ast.o | $(BUILD)
 
 $(BUILD)/check_ast: tests/unit/check_ast.c | $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $<
-all: $(TARGET)
+
 
 $(TARGET): $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $^
