@@ -37,15 +37,19 @@ OBJS     := $(patsubst src/%.c,$(BUILD)/%.o,$(C_SRCS)) $(GEN_SRCS:.c=.o)
 
 all: $(TARGET)
 
-unit: $(BUILD)/test_ast $(BUILD)/check_ast
+unit: $(BUILD)/test_ast $(BUILD)/check_ast $(BUILD)/test_lexer
 	./$(BUILD)/test_ast > $(BUILD)/test_ast.actual
 	./$(BUILD)/check_ast
+	bash tests/unit/test_lexer.sh
 
 $(BUILD)/test_ast: tests/unit/test_ast.c $(BUILD)/ast.o | $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $^
 
 $(BUILD)/check_ast: tests/unit/check_ast.c | $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $<
+
+$(BUILD)/test_lexer: tests/unit/test_lexer.c $(BUILD)/lexer.o $(BUILD)/parser.o $(BUILD)/ast.o | $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $^
 
 
 $(TARGET): $(OBJS)
