@@ -1,0 +1,5 @@
+// The right operand is deeper than the left one: evaluating it first
+// (Sethi-Ullman order) needs fewer registers. Compare:
+//   jsonc --stats tests/valid/sethi_ullman.jsonc
+//   jsonc --stats --no-sethi-ullman tests/valid/sethi_ullman.jsonc
+{ "v": num($a) + num($b) * (num($c) - num($d) * (num($e) + 1)) }

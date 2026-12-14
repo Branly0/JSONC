@@ -1,0 +1,8 @@
+{
+  "env": "prod",
+  "port": 8080,
+  "next_port": 8081,
+  "is_prod": true,
+  "workers": 8,
+  "greeting": "hello ada lovelace"
+}

@@ -1,0 +1,14 @@
+{
+  "precedence": 14,
+  "parentheses": 20,
+  "left_assoc_sub": 5,
+  "left_assoc_div": 8,
+  "modulo": 2,
+  "negative_modulo": -1,
+  "fraction": 2.5,
+  "unary_minus": -5,
+  "double_minus": 5,
+  "minus_literal": 5,
+  "float": 0.30000000000000004,
+  "third": 0.3333333333333333
+}

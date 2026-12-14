@@ -1,0 +1,20 @@
+{
+  "service": "billing",
+  "env": "prod",
+  "server": {
+    "host": "billing.example.org",
+    "port": 8443,
+    "url": "http://billing.example.org:8443"
+  },
+  "pool": {
+    "min": 2,
+    "max": 16
+  },
+  "timeouts_ms": [
+    1000,
+    5000,
+    30000
+  ],
+  "debug": false,
+  "owner": null
+}

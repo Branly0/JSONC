@@ -1,0 +1,7 @@
+// $missing is never given: the right-hand sides must not run.
+{
+  "and": false && num($missing) > 0,
+  "or": true || $missing == "x",
+  "cond": $mode == "a" ? 1 : num($missing),
+  "runtime_and": $mode == "b" && num($missing) > 0
+}

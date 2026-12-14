@@ -1,0 +1,21 @@
+{
+  "name": "api",
+  "server": {
+    "host": "example.org",
+    "ports": [
+      80,
+      443
+    ]
+  },
+  "tls_port": 443,
+  "url": "https://example.org:443",
+  "forward": 42,
+  "later": 21,
+  "chain": 42,
+  "my key": "spaces need quotes",
+  "quoted": "spaces need quotes",
+  "same_name": {
+    "name": "inner",
+    "outer": "api"
+  }
+}

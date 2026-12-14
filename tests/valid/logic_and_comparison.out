@@ -1,0 +1,17 @@
+{
+  "lt": true,
+  "le": true,
+  "gt": false,
+  "ge": false,
+  "eq_num": true,
+  "ne_num": true,
+  "eq_str": true,
+  "lt_str": true,
+  "eq_bool": false,
+  "eq_null": true,
+  "not": false,
+  "and_before_or": true,
+  "grouped": false,
+  "cond": "yes",
+  "cond_right_assoc": 2
+}

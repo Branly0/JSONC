@@ -1,0 +1,11 @@
+// A line comment at the start
+{
+  /* a block comment */ "a": 1, // after a value
+  "b": /* between tokens */ 2,
+  /** stars ** inside * the / comment **/
+  "url": "http://example.org/*not a comment*/", // // inside a string is text
+  /* a block comment
+     over several lines */
+  "c": [1, /* in an array */ 2]
+}
+// a comment at the end without a newline

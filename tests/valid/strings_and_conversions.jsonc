@@ -1,0 +1,9 @@
+{
+  "concat": "con" + "cat" + "enation",
+  "number_to_string": "port " + str(8080),
+  "bool_to_string": str(true) + "/" + str(false),
+  "string_to_number": num("2.5") * 2,
+  "num_allows_spaces": num("  12 "),
+  "str_shortest": str(0.1 + 0.2),
+  "empty": "" + ""
+}

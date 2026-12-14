@@ -1,0 +1,2 @@
+// The compiler warns; the error happens when the program runs.
+{"a": 1 / 0}

@@ -1,0 +1,8 @@
+{
+  "env": $mode,
+  "port": num($port),
+  "next_port": num($port) + 1,
+  "is_prod": $mode == "prod",
+  "workers": $mode == "prod" ? 8 : 2,
+  "greeting": "hello " + $user
+}

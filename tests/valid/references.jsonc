@@ -1,0 +1,12 @@
+{
+  "name": "api",
+  "server": { "host": "example.org", "ports": [80, 443] },
+  "tls_port": @server.ports[1],
+  "url": "https://" + @server.host + ":" + str(@tls_port),
+  "forward": @later * 2,             // a reference may point forward
+  "later": 21,
+  "chain": @forward + 0,            // chain -> forward -> later
+  "my key": "spaces need quotes",
+  "quoted": @"my key",
+  "same_name": { "name": "inner", "outer": @name }  // paths start at the root
+}

@@ -1,0 +1,9 @@
+{
+  "a": 1,
+  "b": 2,
+  "url": "http://example.org/*not a comment*/",
+  "c": [
+    1,
+    2
+  ]
+}

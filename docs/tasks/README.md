@@ -1,5 +1,14 @@
 # Team task briefs
 
+> **Update (2026-12-14): the compiler is now fully implemented.** These briefs were
+> written before that. Read them as **study guides**: each one explains one part of the
+> compiler and links to tutorials for it. Where a brief proposes a convention, the code
+> now decides. In particular, a word that starts with a digit runs until the first
+> character that is not a letter, digit, `_` or `.` (so `0x1F` is one invalid number,
+> reported at its first character). [../GUIDE.md](../GUIDE.md) describes what was built;
+> [../QUIZ.md](../QUIZ.md) has questions to check your understanding. T5 (course mapping
+> and lecturer questions) is still open.
+
 Start here. Each task has its own brief in this folder. Read the brief for your task
 and the four sections below, which apply to everyone.
 

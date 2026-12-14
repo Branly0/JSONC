@@ -1,0 +1,9 @@
+{
+  "concat": "concatenation",
+  "number_to_string": "port 8080",
+  "bool_to_string": "true/false",
+  "string_to_number": 5,
+  "num_allows_spaces": 12,
+  "str_shortest": "0.30000000000000004",
+  "empty": ""
+}

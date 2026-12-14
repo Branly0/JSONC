@@ -49,27 +49,49 @@ Nested JSON produces a correct AST; malformed input is rejected with its positio
 - Duplicate keys
 - Accurate error positions
 
-## 2. Open decisions (NOT yet made, decided by the group)
+## 2. Decisions (made 2026-12-14)
 
-1. **Semantic rules**: duplicate keys, type rules, null handling.
-2. **IR design**: typed structure, instruction list, or both.
-3. **Target output**: C structs, binary format, stack instructions, normalised JSON, or other.
-4. **Expression feature**: whether to add one so that Sethi-Ullman labelling, register
-   allocation and activation records can be demonstrated meaningfully.
+The four open decisions were made together, each time choosing the recommended option.
+The reasoning is explained in [docs/GUIDE.md](docs/GUIDE.md), section 3.
 
-### Questions to clarify (not decisions, but they affect the grammar)
-- In the wider world "JSONC" usually means *JSON with Comments* (allows `//` and `/* */`
-  comments and often trailing commas). Here it stands for *JSON Compiler*. Do we accept
-  comments or trailing commas, or strict RFC 8259 JSON only? Until decided, the test
-  samples avoid both.
+1. **Semantic rules: strict.** Duplicate keys in one object are errors (the message shows
+   both positions; keys are compared after decoding escapes, so `"a"` and `"a"`
+   clash). Expressions are type-checked: no implicit conversions, `num()` and `str()`
+   convert explicitly. References must exist, point to a string, number, boolean or null,
+   and not form a cycle. Number literals must be finite doubles, strings valid UTF-8
+   without `\u0000`. Nesting is limited to 1,000 levels. `null` is an ordinary value
+   with its own type: it can be stored, compared with `==`/`!=` and referenced, but not
+   used in arithmetic.
+2. **IR: both.** A typed value tree (references resolved; shared nodes make it a DAG)
+   for checking, constant folding and Sethi-Ullman labelling. Then three-address code,
+   split into basic blocks with a control-flow graph, for the other optimisations and
+   register allocation.
+3. **Target: register-machine assembly + VM.** Text assembly for JSM, a small machine
+   with N registers (default 4), procedures, stack frames and JSON output instructions
+   ([docs/JSM.md](docs/JSM.md)). The same binary contains a VM that runs it and prints
+   normalised JSON, so the tests can check the final result.
+4. **Expressions: yes.** Arithmetic, comparison, logic and `?:` expressions, references
+   to other keys (`@server.port`), run-time parameters (`$port`) and the functions
+   `num()` and `str()`. This gives Sethi-Ullman labelling, register allocation and
+   activation records real work to do.
+
+**"JSONC" and comments:** `//` and `/* */` comments are allowed. Trailing commas are not
+(as in strict JSON). Plain RFC 8259 JSON is always valid input.
 
 ## 3. Current state of the repository
 
-- Toolchain and build system are set up (see README.md).
-- `src/lexer.l`, `src/parser.y` and `src/main.c` are **throwaway smoke-test placeholders**
-  that accept only `{}`. They are marked as such in banners and print a warning at
-  runtime. None of the real compiler is implemented yet.
-- `make test` therefore fails on the valid samples other than `empty_object.json`.
-  That is expected until the real front end exists.
-- `tests/invalid/` contains only *syntactically* malformed inputs. Semantically invalid
-  inputs (e.g. duplicate keys) will be added once decision 1 is made.
+- The whole compiler is implemented: scanner, parser, AST, symbol tables, semantic
+  analysis, typed IR, constant folding, Sethi-Ullman labelling, three-address code, basic
+  blocks and CFG, optimiser (local value numbering, dead code elimination, unreachable
+  code and jump simplification), linear-scan register allocation, code generation with a
+  peephole pass, and the VM.
+- `make test` runs 89 tests (24 valid with checked output, 59 invalid with checked
+  error position and message, 6 runtime errors): all pass. `make memcheck` runs the
+  same tests under valgrind: no memory errors and no leaks.
+- Documentation: [docs/GUIDE.md](docs/GUIDE.md) (how and why), [docs/QUIZ.md](docs/QUIZ.md)
+  (defence questions), [docs/JSM.md](docs/JSM.md) (target machine).
+- Still to do by the group: the report (6 to 10 pages), the defence slides (at most 7;
+  `docs/JSONC_team_kickoff.pptx` is an older kickoff deck that still shows the decisions
+  as open), mapping every course module 1 to 7.2 to the code (GUIDE section 22 has the
+  topic map; module numbers need the syllabus), and asking the lecturer whether the
+  depth of the back-end topics is enough.

@@ -1,0 +1,5 @@
+{
+  "port": 8081,
+  "url": "http://example.org:8081",
+  "big": true
+}

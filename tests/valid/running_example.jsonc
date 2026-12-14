@@ -1,0 +1,5 @@
+{
+  "port": num($port) + 1,     // a parameter, converted to a number
+  "url": "http://" + $host + ":" + str(@port),
+  "big": @port > 1000 && $env == "prod"
+}

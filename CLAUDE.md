@@ -1,25 +1,27 @@
 # CLAUDE.md
 
 Read [CONTEXT.md](CONTEXT.md) first. It describes the project (JSONC Compiler, Group 10,
-T10), the pipeline, the deliverables, the open decisions and the current state of the repo.
+T10), the pipeline, the deliverables, the decisions made and the current state of the repo.
+[docs/GUIDE.md](docs/GUIDE.md) explains how every stage of the compiler works.
 
 ## Working rules
 
 - Explain the architectural reasoning BEFORE writing code. The goal is for the group to
   understand why, not only to receive code.
-- Do not make the open decisions listed in CONTEXT.md section 2 for the group. Lay out the
-  options with trade-offs and wait for a decision.
-- Do not implement the real scanner, parser, semantic analysis, IR or code generation
-  until asked.
+- Do not make new design decisions for the group (for example a change to the language,
+  the semantic rules, the IR or the target). Lay out the options with trade-offs and wait
+  for a decision.
 - Keep changes small and say what each file is for.
 - The repo is shared with teammates: avoid machine-specific paths and tools. Everything
   must build on a standard Ubuntu setup with gcc, make, flex and bison.
 - When a decision is made, record it in CONTEXT.md.
+- Every change must keep `make test` passing; add a test for every bug fixed or feature
+  added. Run `make memcheck` before handing in.
 
 ## Practical notes
 
-- Build: `make`; test: `make test`; debug build: `make debug`; clean: `make clean`.
+- Build: `make`; test: `make test`; under valgrind: `make memcheck`; debug build:
+  `make debug`; clean: `make clean`.
 - All generated files (flex/bison output, objects, binary `build/jsonc`) go into `build/`,
   which is git-ignored. Never commit generated C.
-- `src/lexer.l`, `src/parser.y` and `src/main.c` are currently throwaway smoke-test
-  placeholders (see their banners).
+- Each stage can be inspected: `build/jsonc --tokens|--ast|--check|--ir|--tac|--cfg FILE`.

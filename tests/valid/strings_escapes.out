@@ -1,0 +1,10 @@
+{
+  "quote": "say \"hi\"",
+  "backslash": "a\\b",
+  "slash": "a/b",
+  "controls": "\b\f\n\r\t",
+  "unicode": "café ü",
+  "surrogate_pair": "😀",
+  "raw_utf8": "naïve – ü – 日本",
+  "": "empty key is allowed"
+}

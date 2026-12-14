@@ -1,0 +1,15 @@
+// A realistic configuration that uses every feature.
+{
+  "service": "billing",
+  "env": $env,
+  "server": {
+    "host": $env == "prod" ? "billing.example.org" : "localhost",
+    "port": num($port),
+    "url": "http://" + @server.host + ":" + str(@server.port)
+  },
+  /* Pool size grows with the environment. */
+  "pool": { "min": 2, "max": $env == "prod" ? @pool.min * 8 : @pool.min * 2 },
+  "timeouts_ms": [1000, @timeouts_ms[0] * 5, @timeouts_ms[1] * 6],
+  "debug": !(@env == "prod"),
+  "owner": null
+}

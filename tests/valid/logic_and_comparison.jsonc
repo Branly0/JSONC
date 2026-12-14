@@ -1,0 +1,11 @@
+{
+  "lt": 1 < 2, "le": 2 <= 2, "gt": 1 > 2, "ge": 3 >= 4,
+  "eq_num": 1 == 1.0, "ne_num": 1 != 2,
+  "eq_str": "abc" == "abc", "lt_str": "apple" < "banana",
+  "eq_bool": true == false, "eq_null": null == null,
+  "not": !true,
+  "and_before_or": true || false && false,   // true: && binds tighter
+  "grouped": (true || false) && false,
+  "cond": 1 < 2 ? "yes" : "no",
+  "cond_right_assoc": false ? 1 : true ? 2 : 3
+}
