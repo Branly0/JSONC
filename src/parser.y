@@ -55,8 +55,10 @@ static bool too_deep(AstNode *n)
     return true;
 }
 
-/* Bison does not free the symbols of the rule whose action calls YYABORT,
-   so every action that may abort frees what it owns first. */
+/* Bison does not free the symbols of the rule whose action calls YYABORT or
+   YYERROR, so every action that may stop frees what it owns first. YYERROR
+   starts error recovery (see members); YYABORT stops parsing for good, which
+   is what a too-deep tree needs. */
 #define CHECK_DEPTH(n) do { if (too_deep(n)) YYABORT; } while (0)
 
 /* An index in a reference path must be a whole number: @list[2]. */
@@ -141,6 +143,13 @@ members
     | members ',' STRING ':' value  { $$ = $1;
                                       ast_object_add($$, $3, at(@3), $5);
                                       CHECK_DEPTH($$); }
+    /* Error recovery ("panic mode"): after a syntax error inside an object,
+       Bison pops its stack back to a state where 'error' fits, then skips
+       tokens until one can follow it: ',' (the next member) or '}'. So one
+       broken member does not hide the errors in the rest of the file. The
+       driver still rejects the document: this only finds more errors. */
+    | error                         { $$ = ast_new_object(at(@1)); }
+    | members ',' error             { $$ = $1; }
     ;
 
 array
@@ -155,6 +164,8 @@ elements
     | elements ',' value            { $$ = $1;
                                       ast_array_add($$, $3);
                                       CHECK_DEPTH($$); }
+    | error                         { $$ = ast_new_array(at(@1)); }   /* recovery, as above */
+    | elements ',' error            { $$ = $1; }
     ;
 
 expr
@@ -164,7 +175,7 @@ expr
     | FALSE                         { $$ = ast_new_bool(at(@1), false); }
     | NULL_                         { $$ = ast_new_null(at(@1)); }
     | PARAM                         { $$ = ast_new_param(at(@1), $1); }
-    | IDENT                         { unknown_word($1, at(@1)); $$ = NULL; YYABORT; }
+    | IDENT                         { unknown_word($1, at(@1)); $$ = NULL; YYERROR; }
     | ref
     | call
     | '(' expr ')'                  { $$ = $2; }
@@ -209,11 +220,11 @@ path
     : IDENT                         { $$ = ast_new_ref(at(@1)); ast_ref_add_key($$, $1, at(@1)); }
     | STRING                        { $$ = ast_new_ref(at(@1)); ast_ref_add_key($$, $1, at(@1)); }
     | '[' NUMBER ']'                { $$ = ast_new_ref(at(@1));
-                                      if (!add_index($$, $2, at(@2))) { ast_free($$); YYABORT; } }
+                                      if (!add_index($$, $2, at(@2))) { ast_free($$); YYERROR; } }
     | path '.' IDENT                { $$ = $1; ast_ref_add_key($$, $3, at(@3)); }
     | path '.' STRING               { $$ = $1; ast_ref_add_key($$, $3, at(@3)); }
     | path '[' NUMBER ']'           { $$ = $1;
-                                      if (!add_index($$, $3, at(@3))) { ast_free($$); YYABORT; } }
+                                      if (!add_index($$, $3, at(@3))) { ast_free($$); YYERROR; } }
     ;
 
 call

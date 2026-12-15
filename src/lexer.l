@@ -24,6 +24,7 @@
 static int cur_line = 1;
 static int cur_col = 1;
 static int nesting = 0; /* currently open { [ ( */
+static bool fatal = false; /* after this error, scanning more would only produce noise */
 
 static void update_location(void)
 {
@@ -64,8 +65,10 @@ static int lex_error(const char *fmt, ...)
 
 static int open_bracket(int token)
 {
-    if (++nesting > JSONC_MAX_NESTING)
+    if (++nesting > JSONC_MAX_NESTING) {
+        fatal = true;
         return lex_error("nesting is deeper than %d levels", JSONC_MAX_NESTING);
+    }
     return token;
 }
 
@@ -248,10 +251,22 @@ IDENT    [A-Za-z_][A-Za-z0-9_]*
 
 %%
 
+%{
+    /* Runs at every call of yylex(). After a fatal error, report end of
+       file: the parser is in error recovery, and end of file makes it stop
+       without another message. */
+    if (fatal) {
+        yylloc.first_line = yylloc.last_line = cur_line;
+        yylloc.first_column = yylloc.last_column = cur_col;
+        return TOK_YYEOF;
+    }
+%}
+
 [ \t\r\n]+                      { /* whitespace: only these four, as in JSON */ }
 "//"[^\n]*                      { /* line comment */ }
 "/*"([^*]|"*"+[^*/])*"*"+"/"    { /* block comment (may span lines) */ }
-"/*"                            { return lex_error("unterminated comment (missing */)"); }
+"/*"                            { fatal = true; /* the rest of the file is inside the comment */
+                                  return lex_error("unterminated comment (missing */)"); }
 
 "{"                             { return open_bracket('{'); }
 "["                             { return open_bracket('['); }
@@ -298,6 +313,7 @@ void lexer_begin(FILE *in)
     cur_line = 1;
     cur_col = 1;
     nesting = 0;
+    fatal = false;
 }
 
 void lexer_end(void)

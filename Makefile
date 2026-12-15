@@ -45,8 +45,11 @@ $(TARGET): $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
 
 # Bison: produces the parser and the token header the lexer needs.
+# build/parser.output describes the LALR(1) automaton: every state with its
+# items and lookaheads, and the conflicts that precedence declarations solved.
 $(BUILD)/parser.c: src/parser.y | $(BUILD)
-	$(BISON) $(BISONFLAGS) -Wall --defines=$(BUILD)/parser.h -o $(BUILD)/parser.c $<
+	$(BISON) $(BISONFLAGS) -Wall --defines=$(BUILD)/parser.h -o $(BUILD)/parser.c \
+	    --report=states,itemsets,lookaheads,solved --report-file=$(BUILD)/parser.output $<
 $(BUILD)/parser.h: $(BUILD)/parser.c ;
 
 # Flex: produces the scanner.

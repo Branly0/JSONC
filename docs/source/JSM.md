@@ -60,7 +60,7 @@ endproc
 - One instruction per line. Blank lines and comments are ignored.
 - Operands are separated by commas (commas are optional; spaces also work).
 - Registers: `r0`, `r1`, … (must be below `.registers`).
-- Strings are written like JSON strings, with the same escapes: `"a\"b"`, `"é"`.
+- Strings are written like JSON strings, with the same escapes: `"a\"b"`, `"\u00e9"`.
 - Numbers are written like C/JSON numbers; `inf`, `-inf` and `nan` are also
   accepted (the optimiser may produce them, see section 6).
 - Labels are local to their procedure. The compiler names them `L<proc>_<n>`.

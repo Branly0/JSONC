@@ -1,0 +1,13 @@
+{
+  "name": "jsonc-docs",
+  "private": true,
+  "description": "Builds the Word documents and the defence slides of the JSONC project from the Markdown sources",
+  "scripts": {
+    "docs": "node build_docs.js",
+    "slides": "node build_slides.js"
+  },
+  "dependencies": {
+    "docx": "^9.5.0",
+    "pptxgenjs": "^4.0.0"
+  }
+}

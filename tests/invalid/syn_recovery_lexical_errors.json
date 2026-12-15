@@ -1,0 +1,6 @@
+{
+  "escape": "bad \x escape",
+  "zero": 01,
+  "hex": 0x1F,
+  "fine": true
+}

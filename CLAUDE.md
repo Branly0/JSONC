@@ -2,7 +2,10 @@
 
 Read [CONTEXT.md](CONTEXT.md) first. It describes the project (JSONC Compiler, Group 10,
 T10), the pipeline, the deliverables, the decisions made and the current state of the repo.
-[docs/GUIDE.md](docs/GUIDE.md) explains how every stage of the compiler works.
+[docs/source/GUIDE.md](docs/source/GUIDE.md) explains how every stage of the compiler works
+(the Word version, `docs/JSONC_Guide.docx`, is built from it: see
+[docs/source/README.md](docs/source/README.md)). Documents for the user are delivered as
+Word files.
 
 ## Working rules
 

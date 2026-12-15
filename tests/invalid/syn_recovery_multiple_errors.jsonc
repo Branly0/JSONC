@@ -1,0 +1,9 @@
+// Three independent syntax errors. Error recovery (panic mode) skips to the
+// next ',' or closing bracket after each one, so all three are reported.
+{
+  "a": 1
+  "b": 2,
+  "c": [1, 2,],
+  "d": 1 + ,
+  "e": "this member is fine"
+}

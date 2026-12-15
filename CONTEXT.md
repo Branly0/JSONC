@@ -30,8 +30,8 @@ Source file -> Front End -> Middle End -> Back End -> Output
 - At least 2 meaning-preserving optimisations
 - Code generation from IR to a chosen target output
 - Course topics to demonstrate: basic blocks, CFG, three-address code, Sethi-Ullman
-  labelling, register allocation, activation records (JSON has no arithmetic, so how
-  deep these go is still to be confirmed with the lecturer)
+  labelling, register allocation, activation records (JSON has no arithmetic; decision 4
+  below adds expressions so that these topics do real work)
 - Integration: one driver program calling all stages, a Makefile, tests with valid and invalid inputs
 
 ### Acceptance target
@@ -51,8 +51,9 @@ Nested JSON produces a correct AST; malformed input is rejected with its positio
 
 ## 2. Decisions (made 2026-12-14)
 
-The four open decisions were made together, each time choosing the recommended option.
-The reasoning is explained in [docs/GUIDE.md](docs/GUIDE.md), section 3.
+The four open decisions were made by the group, each time choosing the
+recommended option. The reasoning is explained in the guide
+([docs/source/GUIDE.md](docs/source/GUIDE.md)), section 3.
 
 1. **Semantic rules: strict.** Duplicate keys in one object are errors (the message shows
    both positions; keys are compared after decoding escapes, so `"a"` and `"a"`
@@ -68,7 +69,7 @@ The reasoning is explained in [docs/GUIDE.md](docs/GUIDE.md), section 3.
    register allocation.
 3. **Target: register-machine assembly + VM.** Text assembly for JSM, a small machine
    with N registers (default 4), procedures, stack frames and JSON output instructions
-   ([docs/JSM.md](docs/JSM.md)). The same binary contains a VM that runs it and prints
+   ([docs/source/JSM.md](docs/source/JSM.md)). The same binary contains a VM that runs it and prints
    normalised JSON, so the tests can check the final result.
 4. **Expressions: yes.** Arithmetic, comparison, logic and `?:` expressions, references
    to other keys (`@server.port`), run-time parameters (`$port`) and the functions
@@ -80,18 +81,46 @@ The reasoning is explained in [docs/GUIDE.md](docs/GUIDE.md), section 3.
 
 ## 3. Current state of the repository
 
-- The whole compiler is implemented: scanner, parser, AST, symbol tables, semantic
+- The whole compiler is implemented: scanner, parser with panic-mode error recovery
+  (every independent syntax error is reported in one run), AST, symbol tables, semantic
   analysis, typed IR, constant folding, Sethi-Ullman labelling, three-address code, basic
   blocks and CFG, optimiser (local value numbering, dead code elimination, unreachable
   code and jump simplification), linear-scan register allocation, code generation with a
   peephole pass, and the VM.
-- `make test` runs 89 tests (24 valid with checked output, 59 invalid with checked
-  error position and message, 6 runtime errors): all pass. `make memcheck` runs the
-  same tests under valgrind: no memory errors and no leaks.
-- Documentation: [docs/GUIDE.md](docs/GUIDE.md) (how and why), [docs/QUIZ.md](docs/QUIZ.md)
-  (defence questions), [docs/JSM.md](docs/JSM.md) (target machine).
-- Still to do by the group: the report (6 to 10 pages), the defence slides (at most 7;
-  `docs/JSONC_team_kickoff.pptx` is an older kickoff deck that still shows the decisions
-  as open), mapping every course module 1 to 7.2 to the code (GUIDE section 22 has the
-  topic map; module numbers need the syllabus), and asking the lecturer whether the
-  depth of the back-end topics is enough.
+- `make test` runs 91 tests (24 valid with checked output, 61 invalid with checked
+  error position, message and optionally the number of errors, 6 runtime errors): all
+  pass. `make memcheck` runs the same tests under valgrind: no memory errors and no leaks.
+  `make` also writes Bison's automaton report to `build/parser.output` (95 states,
+  224 conflicts resolved by precedence, 0 unresolved).
+- Documents (Word, in `docs/`): `JSONC_Guide.docx` (how and why, how the project was
+  produced, study path; Appendix A is the JSM reference), `JSONC_Quiz.docx` (124
+  questions with answers), `JSONC_Report.docx` (report: title page + 10 pages) and
+  `JSONC_Defence_Slides.pptx` (7 slides with speaker notes and a demo script). Their
+  Markdown sources and build scripts are in `docs/source/`; figures in `docs/figures/`.
+- Left to do: fill in the members table on the report's title page (name, matricule,
+  participation out of 10).
+
+## 4. Constraints
+
+- The task briefs in `docs/tasks/` were written before the compiler was built and are
+  now study guides.
+- The lecturer cannot be consulted. Questions such as "how deep must the back-end topics
+  go" are settled from the brief: every topic is demonstrated with real work.
+- Documents are delivered as Word files (.docx), not Markdown.
+
+## 5. School information (given 2026-12-14)
+
+- The University of Bamenda, College of Technology (COLTECH), Department of Computer
+  Engineering. Course: CENP4111 Compiler Design. Academic year 2026/2027.
+- The lecturer's name is not available, so the report's title page has no lecturer field.
+- The report's title page has an empty members table (name, matricule, participation
+  out of 10), which is filled in in Word.
+- The module titles of the syllabus are not available. Modules 3 and 4 come from the
+  brief; the others are numbered in the usual order of a Compiler Design course (guide
+  section 22, report Appendix A).
+- References use the IEEE style.
+- AI statement (report Appendix C): kept short. It says the assistant
+  was used for research and to help write and check the code, tests and documents, and
+  that the group set the requirements, made the decisions and reviewed the results.
+- Logo: braces for JSON around three chevrons in the stage colours, drawn by
+  `docs/source/make_figs.py` (`docs/figures/jsonc_logo*.png`).

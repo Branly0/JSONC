@@ -1,14 +1,15 @@
 # Defence preparation quiz
 
-Questions for every section of [GUIDE.md](GUIDE.md), to check that each member of the
-group can explain the compiler. The answers are hidden: click **Answer** to open one.
-Each answer ends with the guide section to reread if you got it wrong.
+Questions for every section of the guide (JSONC_Guide.docx), to check that you can
+explain every part of the compiler and every step of how it was made. Each question is
+followed by its answer in a shaded box; cover the box while you answer. Each answer ends
+with the guide section to reread if you got it wrong.
 
-**How to use it as a group:** one person asks, another answers out loud *without* looking,
-a third checks against the answer. Spend extra time on sections 4 to 8: the front end
-(grammar and parsing) is the group's main topic. The [defence-style questions](#d-defence-style-questions)
-at the end are open questions an examiner is likely to ask; practise them out loud.
-The [hands-on exercises](#e-hands-on-exercises) need a terminal.
+**How to use it.** Answer out loud *without* looking, as in the defence, then check.
+Mark the questions you missed and come back to them the next day. Spend extra time on
+sections 4 to 8 (the front end, the project's main topic) and on section 26 (how the
+project was produced). Section D has open questions an examiner is likely to ask;
+practise them in under a minute each. Section E has exercises that need a terminal.
 
 ---
 
@@ -197,13 +198,39 @@ stages. Without it, deep input would hit Bison's stack limit with the unhelpful
 *memory exhausted*. (Guide 5.7)
 </details>
 
-**5.5** What is a surrogate pair, and what do we do with `"😀"` and `"\udc00"`?
+**5.5** What is a surrogate pair, and what do we do with `"\ud83d\ude00"` and `"\udc00"`?
 <details><summary>Answer</summary>
 
 JSON's `\u` escape has only 4 hex digits, so characters above U+FFFF are written as two
 escapes (a high and a low surrogate, as in UTF-16). We combine the pair into one
 character (😀) and write it as UTF-8. A lone surrogate like `\udc00` is not a character,
 so it is an error. (Guide 5.5)
+</details>
+
+**5.6** How does Flex turn our 29 patterns into C code? Name the two constructions and give our numbers.
+<details><summary>Answer</summary>
+
+Each pattern becomes an NFA by **Thompson's construction**, and the NFAs are joined into
+one (188 NFA states). The **subset construction** turns it into a DFA, where each state
+stands for a set of NFA states (65 DFA states). The table is compressed into
+`build/lexer.c`. The numbers come from `flex -v -o /dev/null src/lexer.l`. (Guide 5.9)
+</details>
+
+**5.7** How does the DFA implement "longest match"?
+<details><summary>Answer</summary>
+
+It moves one character at a time and remembers the last accepting state it passed. When
+no move is possible it backs up to that point and runs that pattern's action, so the
+longest possible token wins, in constant time per character. (Guide 5.9)
+</details>
+
+**5.8** Which two scanner errors are fatal, and why can parsing not continue after them?
+<details><summary>Answer</summary>
+
+An unterminated `/*` comment (everything after it is inside the comment, so nothing can
+be trusted) and nesting deeper than 1,000 levels (the limit exists to stop processing).
+The scanner then reports end of input. Every other lexical error lets error recovery
+continue. (Guide 5.8)
 </details>
 
 ---
@@ -268,6 +295,83 @@ key, not the end of line 2. (Guide 6.7)
 Bison calls the `%destructor` for every value it discards from its stack, so they are
 freed (`ast_free` for nodes, `free` for token text). `make memcheck` confirms no leaks
 on invalid input. (Guide 6.8)
+</details>
+
+**6.7** What is panic-mode error recovery? Write the grammar rules we added for it.
+<details><summary>Answer</summary>
+
+After a syntax error, the parser pops its stack until it reaches a state where the
+special token `error` can be shifted, then discards tokens until one that can follow
+the error rule, and continues. Our rules: `members: error | members ',' error` and
+`elements: error | elements ',' error`, so recovery resumes at the next `,` or closing
+bracket of the nearest object or array. (Guide 6.7)
+</details>
+
+**6.8** A file has a missing comma on line 5, a trailing comma in an array on line 6 and `1 + ,` on line 7. What does `--check` print, and what is the exit code?
+<details><summary>Answer</summary>
+
+Three errors, in one run: 5:3 *unexpected string, expecting '}' or ','*; 6:14
+*unexpected ']'*; 7:12 *unexpected ','*. Exit code 1. This is
+`tests/invalid/syn_recovery_multiple_errors.jsonc`, whose `.expected` file says
+`count 3`. (Guide 6.7, 20.6)
+</details>
+
+**6.9** After error recovery the parser has built a tree. Why is it not checked or compiled?
+<details><summary>Answer</summary>
+
+Recovery only exists to find *more* errors. The repaired tree contains placeholder nodes
+and would produce wrong or misleading semantic errors. `parse_document` returns NULL if
+any error was reported, so the driver stops with exit 1. (Guide 6.7)
+</details>
+
+**6.10** What happens when the scanner finds a lexical error, from Bison's point of view? Why is there no second "syntax error" message?
+<details><summary>Answer</summary>
+
+The scanner prints its message and returns the token `YYerror`. Bison treats it as an
+error that has already been reported: it skips `yyerror` and goes straight to error
+recovery. (Guide 5.8, 6.7)
+</details>
+
+**6.11** What is the difference between `YYERROR` and `YYABORT` in an action? Where do we use each?
+<details><summary>Answer</summary>
+
+`YYERROR` starts error recovery as if a syntax error had happened. We use it for an
+unknown word and for a bad array index. `YYABORT` stops parsing for good; we use it only
+when the nesting limit is exceeded. (Guide 6.7)
+</details>
+
+**6.12** Does our grammar have conflicts? Give the numbers from `build/parser.output`.
+<details><summary>Answer</summary>
+
+It has 224 shift/reduce conflicts, **all resolved** by the precedence declarations (143
+as reduce, 81 as shift), and **0 unresolved** conflicts. Other numbers: 95 LALR(1) states,
+54 rules (counting Bison's rule 0), 35 terminals and 12 nonterminals. The conflicts come
+from the deliberately ambiguous `expr: expr '+' expr | …` rules. (Guide 6.3, 6.9)
+</details>
+
+**6.13** In state 73 the stack holds `expr '+' expr`. What does the parser do if the next token is `*`, and if it is `+`? Why?
+<details><summary>Answer</summary>
+
+With `*` it **shifts**, because `*` has higher precedence than `+` (the report says
+`resolved as shift ('+' < '*')`), giving `1 + (2 * 3)`. With `+` it **reduces**, because
+`+` is `%left`, giving `(1 + 2) + 3`. (Guide 6.9)
+</details>
+
+**6.14** What is FOLLOW(members), and how does it show up in our error messages?
+<details><summary>Answer</summary>
+
+FOLLOW(members) = `, }`: after the members of an object comes another member or the
+closing brace. That is why a missing comma gives *expecting '}' or ','*: Bison lists the
+tokens allowed in that state. (Guide 6.9)
+</details>
+
+**6.15** How do you see what Bison built, and how do you watch the parser run?
+<details><summary>Answer</summary>
+
+`make` writes `build/parser.output` (states, items, lookaheads, resolved conflicts)
+because the Makefile passes `--report=states,itemsets,lookaheads,solved`. To watch it run:
+`make debug`, then `JSONC_TRACE=1 build/jsonc --check FILE` prints every shift and reduce.
+(Guide 6.9, 19)
 </details>
 
 ---
@@ -651,6 +755,15 @@ not declared, and GCC 14+ treats the implicit declaration as an error. Defining
 `_POSIX_C_SOURCE=200809L` makes it visible. (Guide 19, 21)
 </details>
 
+**19.3** What are the Makefile targets, and what does each one do?
+<details><summary>Answer</summary>
+
+`all` (default: runs Flex and Bison, compiles with `-O2 -g -Wall -Wextra -std=c11`, links
+`build/jsonc`); `test` (runs `tests/run_tests.sh`); `memcheck` (the same tests under
+valgrind); `debug` (`-O0 -g3` and the parser trace compiled in); `clean` (deletes
+`build/`). (Guide 19)
+</details>
+
 ---
 
 ## 20. Testing
@@ -680,6 +793,31 @@ made valid, a runtime test that succeeds) and checked that exactly those four fa
 (Guide 20.5)
 </details>
 
+**20.4** How many tests are there, in which folders, and what does each kind check?
+<details><summary>Answer</summary>
+
+91: 24 valid (compiled, run, output compared with `.out`, and the same output under
+`-O0`, `-r 3`, `-r 16`, `--no-sethi-ullman`), 61 invalid (exit 1, the exact first
+`LINE:COL` and a piece of the message; optionally the exact number of errors) and 6
+runtime (compile, then fail with exit 3 and no output). (Guide 20.1)
+</details>
+
+**20.5** What is in a `.expected` file?
+<details><summary>Answer</summary>
+
+Line 1: the position of the first error (`5:3`). Line 2: a piece of the message
+(`expecting '}' or ','`). Optional line 3: `count N`, the exact number of errors, used for
+the error recovery tests. (Guide 20.6)
+</details>
+
+**20.6** What does `make memcheck` prove, and what was the result?
+<details><summary>Answer</summary>
+
+Every test is run under valgrind with `--leak-check=full`; any invalid read or write,
+use of uninitialised memory, or leak fails the test. Result: 91 of 91 clean, including
+every error path. (Guide 20.4)
+</details>
+
 ---
 
 ## 21. Problems we hit
@@ -701,6 +839,22 @@ When the large file was slow, timing each stage showed the compiler was linear a
 VM quadratic; the profiler then pointed at the procedure lookup. (Guide 21)
 </details>
 
+**21.3** Why did `make debug` first print no parser trace, and what was the fix?
+<details><summary>Answer</summary>
+
+The trace code was compiled in (`YYDEBUG`), but Bison only prints it when the variable
+`yydebug` is non-zero at run time, and nothing set it. Now the driver sets it when the
+environment variable `JSONC_TRACE` is present. (Guide 21)
+</details>
+
+**21.4** Why did Bison warn `unset value: $$` after an action was changed to use `YYERROR`?
+<details><summary>Answer</summary>
+
+Bison checks that every action gives the rule a value. The action reported an unknown
+word and called `YYERROR` without setting `$$`. Setting `$$ = NULL` first removed the
+warning; the value is discarded anyway. (Guide 21)
+</details>
+
 ---
 
 ## 22. Course topics
@@ -712,6 +866,17 @@ allocation; activation records; error positions.
 `--cfg`; `--stats` with and without `--no-sethi-ullman`; `-r 3`/`-r 16` with `--stats`;
 the `enter`/`leave`/`call`/`ret` lines in the assembly; `--check` on a file in
 `tests/invalid/`. (Guide 22)
+</details>
+
+**22.2** Which course modules does the project demonstrate, and which are its main focus?
+<details><summary>Answer</summary>
+
+All of modules 1 to 7.2: compiler structure (1), lexical analysis (2), grammars and
+parsing (3 and 4, the main focus: grammar, LALR(1), precedence, error positions and
+recovery, AST), semantic analysis and symbol tables (5), IR and three-address code (6),
+then optimisation, basic blocks, CFG and liveness (7.1) and Sethi-Ullman, register
+allocation, activation records and code generation (7.2). Numbers other than 3 and 4
+follow the usual course order. (Guide 22)
 </details>
 
 ---
@@ -745,6 +910,185 @@ Dragon Book (2nd ed.): 7.2 (activation records) and 8.8 (register allocation), 8
 (Sethi-Ullman). Appel: chapters 6 and 11. (Guide 24.2)
 </details>
 
+**24.3** Who invented Lex and Yacc, and where does the regex-to-automaton method come from?
+<details><summary>Answer</summary>
+
+Lex: M. E. Lesk and E. Schmidt, Bell Labs, 1975 (Flex is a free rewrite). Yacc:
+S. C. Johnson, Bell Labs, 1975 (Bison is GNU's version). Regular expression to NFA:
+K. Thompson, 1968. NFA to DFA (subset construction): M. O. Rabin and D. Scott, 1959.
+(Guide 24.4)
+</details>
+
+**24.4** Where do basic blocks, data-flow analysis, value numbering and peephole optimisation come from?
+<details><summary>Answer</summary>
+
+Basic blocks and flow graphs: F. E. Allen, 1970. Data-flow analysis: G. A. Kildall,
+POPL 1973. Value numbering: J. Cocke and J. T. Schwartz, 1970. Peephole optimisation:
+W. M. McKeeman, CACM 1965. (Guide 24.4)
+</details>
+
+**24.5** Which textbook is the main reference, and which chapters match which stages?
+<details><summary>Answer</summary>
+
+Aho, Lam, Sethi and Ullman, *Compilers: Principles, Techniques, and Tools*, 2nd ed.,
+2006 (the "Dragon Book"): ch. 3 scanning, ch. 4 parsing, ch. 5 syntax-directed
+translation, ch. 6 intermediate code and type checking, ch. 7 run-time environments,
+ch. 8 code generation, ch. 9 data-flow analysis. (Guide 24.2)
+</details>
+
+**24.6** If you had one week to learn the whole project, in what order would you study, and what would you do first if time were short?
+<details><summary>Answer</summary>
+
+In pipeline order, following the study path: tools, JSON, scanning, automata, grammars,
+LR parsing and Bison, AST, symbol tables and types, IR and folding, TAC, blocks and CFG,
+optimisation, Sethi-Ullman, register allocation, run time, testing (about 50 hours).
+If short of time: scanning, grammars, LR parsing, semantic analysis and optimisation
+first. (Guide 24.5)
+</details>
+
+**24.7** Where did the knowledge in this project come from, and how was it checked?
+<details><summary>Answer</summary>
+
+The code and documents were written with Claude Code, an AI coding assistant, directed
+by the group. Its knowledge comes from training on textbooks, manuals, papers and
+open-source compilers; every technique is standard and has a citable original source.
+Nothing was taken on trust: each stage has tests, every optimisation is checked by
+differential testing, and memory by valgrind. (Guide 24.1)
+</details>
+
+---
+
+## 26. How the project was produced
+
+**26.1** What did the project brief contain, and where is it kept now?
+<details><summary>Answer</summary>
+
+The project (a JSONC compiler in C with Flex and Bison, Group 10, topic T10), the
+pipeline, the deliverables (repo, README, 6 to 10 page report, at most 7 slides, a
+10 + 5 minute defence, modules 1 to 7.2), four open decisions and working rules. It is
+kept in `CONTEXT.md`; the working rules are in `CLAUDE.md`. (Guide 26, steps 2 and 11)
+</details>
+
+**26.2** What was in the repository before any work started, and when was it created?
+<details><summary>Answer</summary>
+
+Only a GPL v3 `LICENSE` and a one-line `README.md`, from the GitHub "Initial commit"
+of 23 November 2026 (`32b25ec`). (Guide 26, steps 1 and 3)
+</details>
+
+**26.3** Which tools were checked, with which versions? What was missing and how was it installed?
+<details><summary>Answer</summary>
+
+gcc 15.2.0, make 4.4.1, gdb 17.1, valgrind 3.26.0, git 2.53.0 on Ubuntu 26.04. Flex
+and Bison were missing and were installed with
+`sudo apt update && sudo apt install -y flex bison` (flex 2.6.4, bison 3.8.2). (Guide 26,
+steps 4 and 5)
+</details>
+
+**26.4** What was the smoke test, why was it done, and why did 3 tests fail?
+<details><summary>Answer</summary>
+
+A throwaway scanner and parser that accepted only `{}`, clearly marked as not the real
+implementation. It proved that Flex, Bison, gcc and make work together through the
+Makefile before real code was written. `make test` gave 5 passed and 3 failed: the three
+larger valid files could not be accepted by a parser that knows only `{}`, which also
+showed that the test runner really detects failures. (Guide 26, step 7)
+</details>
+
+**26.5** What build error appeared at the very start, and what does it teach?
+<details><summary>Answer</summary>
+
+With GCC 15 the generated scanner failed with *implicit declaration of function
+'fileno'*: strict `-std=c11` hides POSIX functions and GCC 14+ makes this an error. Fix:
+`-D_POSIX_C_SOURCE=200809L`. Also `CC ?= gcc` had no effect, because make always
+defines `CC`. Lesson: test the build on the newest compiler, and know what your flags
+mean. (Guide 26, step 8; 21)
+</details>
+
+**26.6** What are the four commits, and what does each contain?
+<details><summary>Answer</summary>
+
+`32b25ec` Initial commit (23 Nov): licence and README. `9f7cc64` "main frame" (9 Dec):
+the skeleton, Makefile, smoke test, tests, README, CONTEXT, CLAUDE and the kickoff deck.
+`0e5d256` "task distributed" (10 Dec): the task briefs T1 to T5 and the lead brief.
+`cafd995` (14 Dec): the whole compiler, its tests and the documentation. (Guide 26)
+</details>
+
+**26.7** The work was first planned for three people. What was planned, and what happened?
+<details><summary>Answer</summary>
+
+A kickoff deck explained the task; three ways to split the work were proposed; task
+briefs (test files, test runner, AST module, Flex scanner, course mapping, and a lead
+brief) were written with steps, "done when" lists and 47 checked tutorial links. The
+briefs are now study guides. (Guide 26, steps
+9 and 10)
+</details>
+
+**26.8** In what order was the compiler written, and why define the headers first?
+<details><summary>Answer</summary>
+
+Headers in `include/` first, one per stage, stating what each stage takes and gives;
+then the stages in pipeline order (scanner, parser and AST, semantic analysis, IR and
+folding, TAC, CFG, optimiser, register allocation, code generation, VM, driver). Fixed
+interfaces let each stage be written and tested alone, and its print option (`--tokens`,
+`--ast`, …) shows its output before the next stage exists. (Guide 26, steps 12 and 13)
+</details>
+
+**26.9** When was a stage considered "done"?
+<details><summary>Answer</summary>
+
+When it built with zero warnings, its print option gave the right output on the
+examples, it had valid and invalid tests, and `make test` and `make memcheck` passed.
+(Guide 26)
+</details>
+
+**26.10** How were the expected test outputs produced without trusting the compiler?
+<details><summary>Answer</summary>
+
+A generator script wrote the test files and their expected outputs, and checked them
+against an independent oracle: Python's `json` module for plain JSON, hand-computed
+values for expressions, compared strictly (`true` is not `1`). (Guide 20.2; 26, step 14)
+</details>
+
+**26.11** How were the performance problems found? Give the before and after numbers.
+<details><summary>Answer</summary>
+
+By measuring: `time` on each stage and valgrind's `callgrind` profiler on a generated
+2.8 MB file. The VM loader was quadratic (procedure lookup by name in a list): over
+2 minutes before, about 4 seconds after switching to hash tables. Sharing constants in
+CSE caused 7,507 spills: 0 after rematerialisation. (Guide 21; 26, steps 16 and 17)
+</details>
+
+**26.12** What changed in the last phase, after the main commit?
+<details><summary>Answer</summary>
+
+Panic-mode error recovery (several syntax errors in one run, two new tests with
+`count N`), the Bison report file, fixes to the guide (conflict numbers, escapes), and
+the final documents: the Word guide and quiz, the report draft and the defence slides,
+with figures drawn from real compiler output. (Guide 26, steps 19 and 20)
+</details>
+
+**26.13** Who did what: what did you decide, and what did the AI assistant do?
+<details><summary>Answer</summary>
+
+The group wrote the brief and the working rules, installed the tools, chose all four
+design decisions, reviewed the work, and committed and pushed it. Claude Code (the AI
+assistant) inspected, proposed options with trade-offs, wrote the code, tests and
+documents, and ran the checks. It was not allowed to make the design decisions. Say this
+honestly and follow your course's rules on AI use. (Guide 24.1, 26)
+</details>
+
+**26.14** What are the working rules from `CLAUDE.md`, and why do they matter?
+<details><summary>Answer</summary>
+
+Explain the reasoning before writing code; never make the open design decisions for the
+group; keep changes small and say what each file is for; no machine-specific paths or
+tools (it must build on plain Ubuntu with gcc, make, flex and bison); record decisions in
+`CONTEXT.md`; keep `make test` passing and add a test for every fix or feature; never
+commit generated C. They keep the project understandable, reproducible and tested at
+every step. (CLAUDE.md)
+</details>
+
 ---
 
 ## D. Defence-style questions
@@ -775,7 +1119,8 @@ later stages cannot overflow the C stack. Tests: `deep_nesting_1000.json` (accep
 <details><summary>Answer (outline)</summary>
 
 Line and column of the first token that cannot fit (or the exact bad byte inside a
-string), checked by 59 tests that compare the exact `LINE:COL`. Demo:
+string), checked by 61 tests that compare the exact `LINE:COL`. With error recovery, every
+independent syntax error in the file is reported in one run. Demo:
 `build/jsonc --check tests/invalid/missing_comma.json` → 3:3.
 </details>
 
@@ -791,7 +1136,7 @@ differential testing across optimisation levels, register counts and evaluation 
 <details><summary>Answer (outline)</summary>
 
 Global (cross-block) value numbering or SSA form; graph-colouring register allocation for
-comparison; parser error recovery to report several syntax errors at once; loops or
+comparison; smarter error recovery that suggests the missing token; loops or
 user-defined functions in the language, which would make the CFG and liveness more
 interesting (now all jumps go forward).
 </details>
@@ -815,17 +1160,38 @@ better control over error messages.
 **D.8** "Did you use AI tools? How?"
 <details><summary>Answer (outline)</summary>
 
-Answer honestly and as your course's rules on AI assistance require; check those rules
-before the defence and declare the use in the report if they ask for it. Then show that
-you understand the code: the examiner will test understanding, which is what this quiz
-is for.
+Give the same answer as the report's Appendix C: an AI assistant (Claude Code) was used
+for research, to find and explain techniques and their sources, and to help write and
+check the code, tests and documents; the group set the requirements, made the four
+design decisions and reviewed the results. Then show that you understand the code: the
+examiner will test understanding, which is what this quiz is for.
 </details>
 
-**D.9** "How did you split the work?"
+**D.9** "Who did the work, and how did you organise it?"
 <details><summary>Answer (outline)</summary>
 
-Prepare this as a group: who explains which stage, and who presents which slide. See
-`docs/tasks/README.md` for the original split.
+Say who did what, as the participation list on the report's title page shows. The work
+was planned for three people (kickoff deck, three ways to split it, task briefs).
+Organisation: a written brief with working rules; the four decisions made first; headers
+before code; stages in pipeline order, each tested before the next; frequent
+`make test` and `make memcheck`. Mention the AI assistant as in D.8. (Guide 26)
+</details>
+
+**D.10** "Show me how your parser recovers from errors."
+<details><summary>Answer (outline)</summary>
+
+Run `build/jsonc --check tests/invalid/syn_recovery_multiple_errors.jsonc`: three errors,
+one run. Explain the `error` rules in `members` and `elements`, popping the stack and
+skipping to `,` or the closing bracket, and why the document is still rejected. (Guide 6.7)
+</details>
+
+**D.11** "Your expression grammar is ambiguous. Is that a problem?"
+<details><summary>Answer (outline)</summary>
+
+No: it is a deliberate choice, as in the Bison manual's calculator. The ambiguity gives
+224 shift/reduce conflicts, all resolved by 8 lines of precedence declarations, and 0 are
+left unresolved. The alternative, a grammar with one nonterminal per precedence level, is
+longer and harder to read. Show state 73 in `build/parser.output`. (Guide 6.4, 6.9)
 </details>
 
 ---
@@ -851,6 +1217,6 @@ Do these in a terminal after `make`.
    Explain why the number of spills changes.
 7. Compile `tests/valid/params.jsonc` to a `.jsm` file once, and run it twice with
    different `-D` values. Which stages ran the second time?
-8. Hand-write a JSM program (see [JSM.md](JSM.md)) that prints `[1, 2]` and run it with
+8. Hand-write a JSM program (see Appendix A of the guide) that prints `[1, 2]` and run it with
    `--exec`.
 9. Add a test for a case not covered yet, and make it pass.

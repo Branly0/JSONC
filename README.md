@@ -1,6 +1,10 @@
+<img src="docs/figures/jsonc_logo.png" alt="JSONC logo" width="260">
+
 # JSONC: a JSON Compiler
 
-University group compiler project (Group 10, topic T10). `jsonc` is a compiler, written in C
+University group compiler project for CENP4111 Compiler Design (Department of Computer
+Engineering, College of Technology, The University of Bamenda; Group 10, topic T10).
+`jsonc` is a compiler, written in C
 with Flex and Bison, for **JSONC**: JSON extended with comments, expressions, references to
 other keys and run-time parameters. It checks the input, builds a typed intermediate
 representation, optimises it, allocates registers and generates assembly for a small
@@ -38,9 +42,12 @@ $ build/jsonc --run example.jsonc -D env=prod -D port=8443
 Plain JSON is valid JSONC, so `jsonc --run file.json` also checks and normalises an
 ordinary JSON file.
 
-**To understand how it works, read [docs/GUIDE.md](docs/GUIDE.md)**: every stage, every
-decision and where to learn each topic. [docs/QUIZ.md](docs/QUIZ.md) has questions to
-prepare for the defence. [docs/JSM.md](docs/JSM.md) is the target machine reference.
+**To understand how it works, read the guide, `docs/JSONC_Guide.docx`**: every stage,
+every decision, how the project was produced and where to learn each topic (Appendix A
+is the target machine reference). `docs/JSONC_Quiz.docx` has 124 questions with answers
+to prepare for the defence. The report draft is `docs/JSONC_Report.docx` and the defence
+slides are `docs/JSONC_Defence_Slides.pptx`. The Markdown sources of the documents are in
+[docs/source/](docs/source/).
 
 ## Requirements
 
@@ -82,7 +89,7 @@ Exit codes: `0` success, `1` the input was rejected (error printed as
 ## Tests
 
 ```sh
-make test       # about 10 seconds
+make test       # 91 tests, about 5 seconds
 make memcheck   # the same tests under valgrind (about 7 minutes)
 ```
 
@@ -91,7 +98,7 @@ make memcheck   # the same tests under valgrind (about 7 minutes)
 | Folder | Rule | Extra files |
 |---|---|---|
 | `tests/valid/` | must compile and run with exit 0; the output must also stay the same with `-O0`, `-r 3`, `-r 16` and `--no-sethi-ullman` | `NAME.out`: the exact expected output. `NAME.params`: one `NAME=VALUE` per line |
-| `tests/invalid/` | must be rejected with exit 1 | `NAME.expected`: line 1 `LINE:COL` of the first error, line 2 text the message must contain |
+| `tests/invalid/` | must be rejected with exit 1 | `NAME.expected`: line 1 `LINE:COL` of the first error, line 2 text the message must contain, optional line 3 `count N` (the exact number of errors) |
 | `tests/runtime/` | must compile, then fail with exit 3 when run | `NAME.params` |
 
 To add a test, drop a `.json` or `.jsonc` file (and its extra files) into the right
@@ -122,11 +129,14 @@ folder. No registration is needed.
 ├── include/            one header per module
 ├── tests/              valid/, invalid/, runtime/ and run_tests.sh
 ├── docs/
-│   ├── GUIDE.md        how the compiler is built, and why (start here)
-│   ├── QUIZ.md         defence preparation questions with answers
-│   ├── JSM.md          the target machine
+│   ├── JSONC_Guide.docx          how the compiler is built, and why (start here)
+│   ├── JSONC_Quiz.docx           defence preparation questions with answers
+│   ├── JSONC_Report.docx         the project report (fill in the highlighted fields)
+│   ├── JSONC_Defence_Slides.pptx the 7 defence slides, with speaker notes
+│   ├── figures/                  the figures used in the report and slides
+│   ├── source/                   Markdown sources and the scripts that build the documents
 │   ├── JSONC_team_kickoff.pptx   kickoff slides (from before the decisions)
-│   └── tasks/          the original task briefs, now study guides
+│   └── tasks/                    the original task briefs, now study guides
 ├── build/              generated files and the binary (git-ignored)
 ├── CONTEXT.md          project context and the decisions made
 └── CLAUDE.md           working rules for AI-assisted sessions

@@ -2,16 +2,19 @@
 
 This guide explains the whole project: what the compiler does, every stage of it, every
 design decision and why it was made, how the scanner rules, grammar rules and type rules
-are written, the problems we hit, and where to learn each topic. It is written for the
-members of Group 10 who will present and defend the project.
+are written, the problems we hit, how the project was produced step by step, and where
+to learn each topic. It is written for whoever presents and defends the project
+(Group 10, course CENP4111 Compiler Design, Department of Computer Engineering, College
+of Technology, The University of Bamenda), assuming basic C but no compiler knowledge.
 
 **How to read it.**
-- *30 minutes:* sections 1, 3 and 21, then the "In one sentence" line at the top of each
-  stage section (5 to 18).
+- *30 minutes:* sections 1, 3, 21 and 26, then the "In one sentence" line at the top of
+  each stage section (5 to 18).
 - *Before the defence:* everything, with a terminal open. Every section has
   **Try it** commands; run them, because seeing the output of each stage is the fastest
-  way to understand it. Then test yourself with [QUIZ.md](QUIZ.md).
+  way to understand it. Then test yourself with the quiz (JSONC_Quiz.docx).
 - Build first: `make`. All commands below assume you are in the repository root.
+- Appendix A is the reference of the target machine, JSM.
 
 ---
 
@@ -42,7 +45,10 @@ members of Group 10 who will present and defend the project.
 23. [Walkthrough: adding a feature from end to end](#23-walkthrough-adding-a-feature-from-end-to-end)
 24. [Where to learn each step, and where the techniques come from](#24-where-to-learn-each-step-and-where-the-techniques-come-from)
 25. [Glossary](#25-glossary)
-26. [What is left for the group](#26-what-is-left-for-the-group)
+26. [How the project was produced, step by step](#26-how-the-project-was-produced-step-by-step)
+27. [What is left to do](#27-what-is-left-to-do)
+
+Appendix A. The JSM machine reference
 
 ---
 
@@ -104,8 +110,8 @@ driver stops and later stages never see bad input.
 
 | File | Lines | What it does |
 |---|---|---|
-| `src/lexer.l` | 353 | Flex scanner: tokens, positions, string decoding, nesting limit |
-| `src/parser.y` | 250 | Bison grammar, operator precedence, AST building, syntax errors |
+| `src/lexer.l` | 369 | Flex scanner: tokens, positions, string decoding, nesting limit |
+| `src/parser.y` | 261 | Bison grammar, operator precedence, AST building, syntax errors and recovery |
 | `src/ast.c` | 279 | AST nodes: constructors, printing, freeing |
 | `src/symtab.c` | 87 | hash table from key to number (FNV-1a, open addressing) |
 | `src/sema.c` | 351 | duplicate keys, reference resolution, type checking, limits |
@@ -114,15 +120,15 @@ driver stops and later stages never see bad input.
 | `src/cfg.c` | 227 | basic blocks, control-flow graph, liveness analysis |
 | `src/opt.c` | 418 | local value numbering, unreachable code, jumps, dead code |
 | `src/regalloc.c` | 154 | linear-scan register allocation |
-| `src/codegen.c` | 196 | JSM assembly, spill code, peephole optimisation |
+| `src/codegen.c` | 218 | JSM assembly, spill code, peephole optimisation |
 | `src/vm.c` | 739 | JSM loader, interpreter and JSON writer |
 | `src/eval.c` | 119 | what every operator computes (shared by optimiser and VM) |
 | `src/diag.c` | 53 | `file:line:col: error:` messages |
 | `src/util.c` | 225 | memory helpers, growing strings, number formatting |
-| `src/main.c` | 301 | command line and pipeline |
+| `src/main.c` | 307 | command line and pipeline |
 | `include/*.h` | | one header per module: the interface between stages |
 
-About 5,000 lines in total. The headers are short and say what each module promises;
+5,168 lines of C, Flex and Bison in total (plus 183 lines of test runner). The headers are short and say what each module promises;
 reading `include/` first is a good way to understand the structure.
 
 ---
@@ -161,22 +167,23 @@ tool and the standard on Linux.
 Generating real x86 assembly would mean calling conventions, an assembler, a linker and
 different behaviour on different machines. A small machine of our own keeps all the
 course topics (registers, spills, procedures, activation records) but is simple, fully
-documented ([JSM.md](JSM.md)), the same on every computer, and checks itself while it
+documented (Appendix A), the same on every computer, and checks itself while it
 runs: it reports a read of an empty register or a jump to a missing label. Real compilers
 use the same idea: Java compiles to the JVM, C# to .NET's CIL, and WebAssembly is a
 virtual instruction set.
 
 ### 2.5 Tools around the code
 `make` builds only what changed; `bash` runs the tests; `valgrind` checks memory; `gdb`
-debugs; `git` shares the work. All are standard Ubuntu packages, so every teammate gets
-the same result.
+debugs; `git` keeps the history. All are standard Ubuntu packages, so the project builds
+the same way on any Ubuntu machine.
 
 ---
 
 ## 3. The design decisions
 
-The project brief left four questions open. For each one the group compared the options
-and chose one; they are recorded in [CONTEXT.md](../CONTEXT.md).
+The project brief left four questions open. For each one the options were compared with
+their trade-offs and one was chosen before any real code was written; the choices are
+recorded in `CONTEXT.md` in the repository.
 
 ### Decision 1: semantic rules (chosen: **strict**)
 
@@ -442,7 +449,7 @@ and one character* or *a character that is not a quote, backslash or newline*, t
 quote. That finds the end of the string correctly even with `\"` inside. Then
 `decode_string()` turns the escapes into bytes:
 - `\n`, `\t` and the others become the real characters;
-- `é` becomes the UTF-8 bytes of é; a **surrogate pair** like `😀`
+- `\u00e9` becomes the UTF-8 bytes of é; a **surrogate pair** like `\ud83d\ude00`
   (how JSON writes characters above U+FFFF, here 😀) is combined into one character, and
   a lone surrogate is an error;
 - raw bytes must form valid **UTF-8**, and raw control characters (like a tab) must be
@@ -487,6 +494,33 @@ f.json:1:7: error: invalid number '01'
 f.json:1:7: error: unknown word 'None' (did you mean 'null'?)
 ```
 
+A lexical error does not end the scan: the parser's error recovery (section 6.7) skips to
+the next `,` or closing bracket, so several bad tokens in one file are all reported. Two
+errors are **fatal** and stop at once: an unterminated `/*` comment (everything after it
+is inside the comment) and nesting deeper than 1,000 levels.
+
+### 5.9 From regular expressions to an automaton
+
+Flex does not try the patterns one by one. It builds one machine that recognises all of
+them at the same time, in three steps (the Dragon Book, sections 3.6 to 3.9):
+1. each pattern becomes a small **NFA** (nondeterministic finite automaton) by
+   **Thompson's construction**, and the NFAs are joined into one;
+2. the **subset construction** turns the NFA into a **DFA** (deterministic: exactly one
+   next state for each character), where each DFA state stands for a set of NFA states;
+3. the DFA's transition table is compressed and written into `build/lexer.c`.
+
+Our scanner in numbers (`flex -v -o /dev/null src/lexer.l`):
+
+| | Count |
+|---|---|
+| rules (patterns with actions) | 29 |
+| NFA states | 188 |
+| DFA states | 65 |
+
+At run time, `yylex()` walks the DFA one character at a time and remembers the last
+accepting state it passed; when no move is possible it goes back to that point. That is
+exactly the **longest match** rule of 5.3, and it costs constant time per character.
+
 **Try it:**
 ```sh
 build/jsonc --tokens tests/valid/comments.jsonc
@@ -496,8 +530,10 @@ build/jsonc --check tests/invalid/lex_bad_escape.json
 **Learn more:** the flex manual pages [Patterns](https://www.cs.virginia.edu/~cr4bd/flex-manual/Patterns.html)
 and [How the input is matched](https://www.cs.virginia.edu/~cr4bd/flex-manual/Matching.html);
 [Crafting Interpreters: Scanning](https://craftinginterpreters.com/scanning.html);
-[Regular expression](https://en.wikipedia.org/wiki/Regular_expression);
-the Dragon Book, chapter 3 (section 3.5 is about Lex).
+[Regular expression](https://en.wikipedia.org/wiki/Regular_expression),
+[Thompson's construction](https://en.wikipedia.org/wiki/Thompson%27s_construction),
+[Powerset (subset) construction](https://en.wikipedia.org/wiki/Powerset_construction);
+the Dragon Book, chapter 3 (section 3.5 is about Lex; 3.6 to 3.9 build the automata).
 
 ---
 
@@ -546,9 +582,11 @@ reduce `NUMBER → expr`, reduce `expr → value`, reduce `STRING ':' value → 
 shift `}`, reduce `'{' members '}' → object`. Bison computes the state tables when it
 builds the parser; at run time parsing is a simple loop over the table.
 
-If the grammar is **ambiguous** (some input could be parsed in two ways), Bison
-reports a **conflict** when it builds the parser. Our grammar builds with **zero
-conflicts**: every input has exactly one parse.
+If the grammar is **ambiguous** (some input could be parsed in two ways), the tables
+have a **conflict**: a state where both shifting and reducing are possible. Bison reports
+every conflict it cannot resolve. Our grammar has **no unresolved conflicts**. The
+expression rules are ambiguous on purpose, and the precedence declarations of 6.4 resolve
+those conflicts (section 6.9 gives the numbers), so every input has exactly one parse.
 
 ### 6.4 Precedence and associativity
 
@@ -613,8 +651,45 @@ The position rule is always the same: **the start of the first token that cannot
 For a missing comma that is the next key, not the end of the previous line, because
 the parser only knows something is wrong when it sees the next key.
 
-The parser stops at the first syntax error. Error *recovery* (skipping ahead to continue
-parsing) was not added: one exact message is more useful than several guesses.
+**Error recovery.** A parser that stops at the first error makes you fix one mistake,
+recompile, find the next, and so on. Ours reports every independent error in one run,
+using Bison's **panic-mode** recovery. The grammar has four extra rules with the special
+token `error`:
+
+```yacc
+members  : ... | error            { $$ = ast_new_object(at(@1)); }
+               | members ',' error { $$ = $1; }
+elements : ... | error            { $$ = ast_new_array(at(@1)); }
+               | elements ',' error { $$ = $1; }
+```
+
+When a token does not fit, Bison reports it, then **pops its stack** until it reaches a
+state where `error` can be shifted (inside the nearest object or array), and **skips
+tokens** until one can follow the error rule: a `,` or the closing bracket. Parsing
+continues from there. To avoid a cascade, Bison stays quiet until three tokens have been
+shifted after an error.
+
+```text
+$ build/jsonc --check tests/invalid/syn_recovery_multiple_errors.jsonc
+...:5:3: error: unexpected string, expecting '}' or ','      <- missing comma
+...:6:14: error: unexpected ']'                               <- trailing comma in [1, 2,]
+...:7:12: error: unexpected ','                               <- "d": 1 + ,
+```
+
+Three rules keep this honest:
+- **Lexical errors recover too.** The scanner returns the token `YYerror`; Bison treats it
+  as a syntax error that has already been reported, and recovers silently
+  (`tests/invalid/syn_recovery_lexical_errors.json` reports a bad escape and two bad
+  numbers).
+- **Fatal errors stop.** After an unterminated comment or a nesting overflow the scanner
+  reports end of input, because nothing after that point can be trusted.
+- **A document with any error is rejected.** Recovery only finds *more* errors; the
+  driver never runs semantic analysis on a repaired tree. After 20 errors the report
+  stops (`MAX_REPORTED_ERRORS` in `src/diag.c`).
+
+In the actions, an error found *inside* a rule (an unknown word, an array index that is
+not a whole number) uses `YYERROR`, which starts recovery like a syntax error. Only the
+nesting limit uses `YYABORT`, which stops parsing for good.
 
 ### 6.8 Memory when parsing fails
 
@@ -626,7 +701,8 @@ no memory leaks even on bad input. `make memcheck` checks this for every invalid
 ```sh
 build/jsonc --ast tests/valid/arithmetic.jsonc      # see the precedence in the tree
 build/jsonc --check tests/invalid/missing_comma.json
-make debug && JSONC_TRACE=1 build/jsonc --check tests/valid/empty_object.json   # every shift and reduce
+build/jsonc --check tests/invalid/syn_recovery_multiple_errors.jsonc   # three errors, one run
+make debug && JSONC_TRACE=1 build/jsonc --check tests/valid/empty_object.json  # trace
 make clean && make                                                   # back to the normal build
 ```
 
@@ -636,11 +712,57 @@ make clean && make                                                   # back to t
 [The Algorithm](https://www.gnu.org/software/bison/manual/html_node/Algorithm.html),
 [Recursive rules](https://www.gnu.org/software/bison/manual/html_node/Recursion.html),
 [Locations](https://www.gnu.org/software/bison/manual/html_node/Locations.html),
-[Destructor declaration](https://www.gnu.org/software/bison/manual/html_node/Destructor-Decl.html);
+[Destructor declaration](https://www.gnu.org/software/bison/manual/html_node/Destructor-Decl.html),
+[Error Recovery](https://www.gnu.org/software/bison/manual/html_node/Error-Recovery.html),
+[Understanding (the .output report)](https://www.gnu.org/software/bison/manual/html_node/Understanding.html);
 [LALR parser](https://en.wikipedia.org/wiki/LALR_parser);
 [Crafting Interpreters: Parsing Expressions](https://craftinginterpreters.com/parsing-expressions.html);
-the Dragon Book, chapter 4 (section 4.8 covers ambiguous grammars and precedence,
-4.9 covers Yacc).
+the Dragon Book, chapter 4 (section 4.1.4 covers error recovery, 4.6 and 4.7 build the
+LR and LALR tables, 4.8 covers ambiguous grammars and precedence, 4.9 covers Yacc).
+
+### 6.9 The parser in numbers
+
+The Makefile asks Bison for a report of the automaton it built:
+`build/parser.output` (open it with any text editor after `make`). It lists every
+grammar rule, every state with its items, and every conflict with how it was resolved.
+
+| | Count |
+|---|---|
+| grammar rules (rule 0, `$accept: document $end`, is added by Bison) | 54 |
+| terminals (token kinds) | 35 |
+| nonterminals | 12 |
+| LALR(1) states | 95 |
+| shift/reduce conflicts resolved by precedence | 224 (143 as reduce, 81 as shift) |
+| unresolved conflicts | 0 |
+
+Two resolved conflicts, read from the report. In **state 73** the parser has
+`expr '+' expr` on its stack (rule 29) and must decide what to do with the next token:
+
+```text
+Conflict between rule 29 and token '*' resolved as shift ('+' < '*').
+Conflict between rule 29 and token '+' resolved as reduce (%left '+').
+```
+
+With `*` next, it could reduce the `+` now or shift the `*`; `*` binds tighter, so Bison
+shifts, and `1 + 2 * 3` becomes `1 + (2 * 3)`. With another `+` next it reduces, because
+`+` is left-associative: `1 + 2 + 3` becomes `(1 + 2) + 3`.
+
+**FIRST and FOLLOW** sets, which the table construction uses, for the core JSON part of
+the grammar (the Dragon Book, 4.4.2):
+
+| Nonterminal | FIRST | FOLLOW |
+|---|---|---|
+| `document` | `{ [ STRING NUMBER true false null PARAM @ IDENT ( - !` | `$end` |
+| `value` | same as `document` | `, } ] $end` |
+| `object` | `{` | `, } ] $end` |
+| `members` | `STRING` | `, }` |
+| `array` | `[` | `, } ] $end` |
+| `elements` | same as `value` | `, ]` |
+
+FOLLOW(`members`) is `, }`: after the members of an object comes either another member
+or the end of the object. That is exactly what the error message *expecting '}' or ','*
+says: Bison prints the tokens that are allowed in the state where the error occurred.
+
 
 ---
 
@@ -1026,7 +1148,7 @@ The running example's first key, `"port": num($port) + 1`:
 `false && num($missing) > 0` run without the parameter). So it becomes jumps:
 
 ```text
-"big": @port > 1000 && $env == "prod"          (build/jsonc --tac tests/valid/running_example.jsonc)
+"big": @port > 1000 && $env == "prod"       (from --tac running_example.jsonc)
 
   16      key "big"
   17      t20 = 1000
@@ -1358,7 +1480,7 @@ build/jsonc --exec /tmp/p.jsm -D mode=dev -D port=1 -D user=bob     # same code,
 
 **Learn more:** [Crafting Interpreters: A Virtual Machine](https://craftinginterpreters.com/a-virtual-machine.html)
 and [Calls and Functions](https://craftinginterpreters.com/calls-and-functions.html);
-[docs/JSM.md](JSM.md).
+Appendix A (the JSM reference).
 
 ---
 
@@ -1402,13 +1524,15 @@ that builds it. It rebuilds a file only when something it depends on is newer.
 
 ```make
 $(BUILD)/parser.c: src/parser.y | $(BUILD)
-	$(BISON) $(BISONFLAGS) -Wall --defines=$(BUILD)/parser.h -o $(BUILD)/parser.c $<
+	$(BISON) $(BISONFLAGS) -Wall --defines=$(BUILD)/parser.h -o $(BUILD)/parser.c \
+	    --report=states,itemsets,lookaheads,solved --report-file=$(BUILD)/parser.output $<
 $(BUILD)/lexer.c: src/lexer.l | $(BUILD)
 	$(FLEX) -o $@ $<
 ```
 
 - Bison writes `parser.c` **and** `parser.h` (the token numbers). The scanner needs
-  `parser.h`, so every object depends on it.
+  `parser.h`, so every object depends on it. It also writes the report
+  `build/parser.output` (section 6.9).
 - `-MMD -MP` makes gcc write down which headers each `.c` includes, so changing a header
   rebuilds exactly the files that use it.
 - **All generated files go into `build/`**, which git ignores. Generated C is never
@@ -1430,14 +1554,15 @@ Targets: `all` (default), `test`, `memcheck`, `debug`, `clean`.
 | Folder | Files | Checked |
 |---|---|---|
 | `tests/valid/` | 24 | compiles, runs, output identical to `NAME.out`; same output with `-O0`, `-r 3`, `-r 16` and `--no-sethi-ullman` |
-| `tests/invalid/` | 59 | rejected with exit 1; first error at the exact `LINE:COL` with the expected message text (`NAME.expected`) |
+| `tests/invalid/` | 61 | rejected with exit 1; first error at the exact `LINE:COL` with the expected message text (`NAME.expected`); optionally the exact number of errors (`count N`, for error recovery) |
 | `tests/runtime/` | 6 | compiles, then fails with exit 3 and no partial output |
 
 They cover every lexical error (bad escapes, invalid UTF-8, lone surrogates, leading
 zeros, hex, unterminated strings and comments, nesting 1,001 deep), every syntax error
 (trailing commas, missing values, two documents, empty file), every semantic rule, and
 the edge cases of JSON (`-0`, `1e-5`, `5e-324`, surrogate pairs, CRLF line endings, a
-1,000-deep valid document, an empty key).
+1,000-deep valid document, an empty key). 91 tests in total; `make test` runs them in
+about 5 seconds.
 
 ### 20.2 Why the expected outputs can be trusted
 The `.out` files were not just copied from the compiler. When the tests were written,
@@ -1454,7 +1579,7 @@ extra effort. This is called **differential testing**.
 ### 20.4 Memory
 `make memcheck` runs every compiler call under valgrind with `--leak-check=full`. Any
 invalid read or write, use of uninitialised memory, or leak fails the test. Result: no
-errors, no leaks, including on every error path.
+errors, no leaks, including on every error path (91 of 91 tests clean).
 
 ### 20.5 Testing the tests
 A test runner that always says PASS is worthless. We broke a copy of the tests on
@@ -1463,7 +1588,9 @@ does not fail) and checked that the runner reported exactly those four failures.
 
 ### 20.6 Adding a test
 Drop `name.jsonc` into the right folder, with `name.out` / `name.expected` /
-`name.params` as needed (see the top of `tests/run_tests.sh`). Write the expected
+`name.params` as needed (see the top of `tests/run_tests.sh`). A `.expected` file has the
+position on line 1 (`5:3`), a piece of the message on line 2, and optionally `count 3` on
+line 3. Write the expected
 output *by hand*, then run `make test`.
 
 **Learn more:** [JSONTestSuite](https://github.com/nst/JSONTestSuite) and
@@ -1489,6 +1616,9 @@ Real problems found while building and testing. These make good defence answers 
 | Long strings cut off in assembly | strings over 512 bytes | fixed-size buffer in code generation | buffer sized with `vsnprintf(NULL, 0, …)` |
 | `- -5` became `--5` | the parser glued `-` onto `-5` | the negative-literal rule did not check the sign | only glue onto a literal without `-` |
 | Unhelpful `1e-05` in output | printf writes two exponent digits | `%g` format | strip leading exponent zeros |
+| Only the first syntax error was shown | a file with three mistakes needed three runs | the parser stopped at the first error | panic-mode recovery with `error` rules (6.7) |
+| Bison warning `unset value: $$` | after switching an action to `YYERROR` | Bison checks that every action sets `$$` | set `$$ = NULL` before `YYERROR` |
+| `make debug` printed no parser trace | `yydebug` was compiled in but never switched on | the trace needs a run-time flag too | `JSONC_TRACE=1` sets `yydebug` |
 
 **The general lessons:** measure before guessing (the profiler pointed at the VM loader
 straight away); an optimisation can make code worse; and "meaning-preserving" includes
@@ -1498,29 +1628,30 @@ straight away); an optimisation can make code worse; and "meaning-preserving" in
 
 ## 22. Course topics: where each one is shown
 
-The front end (modules 3 and 4: grammar and parsing) is the group's main focus. The
-module numbers for the other topics must be filled in from the syllabus (task T5 in
-`docs/tasks/`).
+The brief says the front end (modules 3 and 4: grammar and parsing) is the main focus,
+and that all modules from 1 to 7.2 must be demonstrated. The other module numbers below
+follow the usual order of a Compiler Design course (the report's Appendix A uses the
+same numbers).
 
-| Topic | Module | Where in the code | Show it with |
+| Topic | Module (usual order) | Where in the code | Show it with |
 |---|---|---|---|
-| Compiler structure, phases | | `src/main.c`, section 1.2 | `build/jsonc --help` |
-| Lexical analysis, regular expressions | | `src/lexer.l` | `--tokens` |
-| Context-free grammars, BNF | 3/4 | `src/parser.y`, section 4.2 | the grammar |
-| LALR(1) parsing, precedence, Bison | 3/4 | `src/parser.y` | `--ast`, `make debug` trace |
-| Error reporting with positions | 3/4 | `lexer.l`, `parser.y`, `diag.c` | `tests/invalid/` |
-| Abstract syntax tree | 3/4 | `src/ast.c` | `--ast` |
-| Symbol tables, scopes | | `src/symtab.c`, `src/sema.c` | duplicate key tests |
-| Semantic analysis, type checking | | `src/sema.c` | `--check`, `sem_*` tests |
-| Intermediate representation | | `src/ir.c` | `--ir` |
-| Three-address code | | `src/tac.c` | `--tac` |
-| Basic blocks, CFG | | `src/cfg.c` | `--cfg`, `--dot` |
-| Data-flow analysis (liveness) | | `src/cfg.c` | used by DCE and allocation |
-| Optimisation (folding, CSE, DCE, peephole) | | `src/ir.c`, `src/opt.c`, `src/codegen.c` | `--stats`, `-O0` vs `-O1` |
-| Sethi-Ullman labelling | | `src/ir.c`, `src/tac.c` | `--no-sethi-ullman --stats` |
-| Register allocation | | `src/regalloc.c` | `-r 3` / `-r 16` `--stats` |
-| Activation records, run-time stack | | `src/codegen.c`, `src/vm.c` | `enter`/`leave`/`call`/`ret` in the assembly |
-| Code generation | | `src/codegen.c` | default output |
+| Compiler structure, phases, front/middle/back end | 1 | `src/main.c`, section 1.2 | `build/jsonc --help` |
+| Lexical analysis: regular expressions, NFA, DFA, Flex | 2 | `src/lexer.l`, sections 5.1 to 5.9 | `--tokens`, `flex -v` |
+| Context-free grammars, BNF, ambiguity, FIRST and FOLLOW | 3 | `src/parser.y`, sections 4.2, 6.1, 6.9 | the grammar |
+| LALR(1) parsing, precedence, Bison, error recovery | 4 | `src/parser.y`, sections 6.3 to 6.9 | `--ast`, `build/parser.output`, `make debug` trace |
+| Syntax-directed translation, AST | 4 | `src/parser.y` actions, `src/ast.c` | `--ast` |
+| Error reporting with positions | 3 and 4 | `lexer.l`, `parser.y`, `diag.c` | `tests/invalid/` |
+| Symbol tables, scopes | 5 | `src/symtab.c`, `src/sema.c` | duplicate key tests |
+| Semantic analysis, type checking | 5 | `src/sema.c` | `--check`, `sem_*` tests |
+| Intermediate representation (typed tree/DAG) | 6 | `src/ir.c` | `--ir` |
+| Three-address code | 6 | `src/tac.c` | `--tac` |
+| Basic blocks, CFG | 7.1 | `src/cfg.c` | `--cfg`, `--dot` |
+| Data-flow analysis (liveness) | 7.1 | `src/cfg.c` | used by DCE and allocation |
+| Optimisation (folding, CSE, DCE, peephole) | 7.1 | `src/ir.c`, `src/opt.c`, `src/codegen.c` | `--stats`, `-O0` vs `-O1` |
+| Sethi-Ullman labelling | 7.2 | `src/ir.c`, `src/tac.c` | `--no-sethi-ullman --stats` |
+| Register allocation | 7.2 | `src/regalloc.c` | `-r 3` / `-r 16` `--stats` |
+| Activation records, run-time stack | 7.2 | `src/codegen.c`, `src/vm.c` | `enter`/`leave`/`call`/`ret` in the assembly |
+| Code generation | 7.2 | `src/codegen.c` | default output |
 
 ---
 
@@ -1544,7 +1675,7 @@ operator `a ** b` (number, number → number), binding tighter than `*`.
    accepts `pow`.
 7. **Docs and tests**: a valid test (`2 ** 10` → 1024, `2 ** 3 ** 2` → 512), an
    invalid one (`"a" ** 2`), a line in the operator table (section 4.4) and in
-   [JSM.md](JSM.md).
+   Appendix A.
 
 The IR, TAC, optimiser, register allocator and code generator need **no change**: they
 handle any binary operator. That is the point of separating the stages.
@@ -1554,12 +1685,16 @@ handle any binary operator. That is the point of separating the stages.
 ## 24. Where to learn each step, and where the techniques come from
 
 ### 24.1 A note on where this knowledge comes from
-This compiler and guide were written with the help of Claude, an AI model. Claude did
-not take a compilers course. It learned from a very large amount of text, which
-includes the textbooks, tool manuals, research papers and open-source compilers
+The code and these documents were written with Claude Code, an AI coding assistant, at
+the direction of the group, which set the requirements, made the four design
+decisions, reviewed the results and committed them (section 26). Claude did not take a
+compilers course: its knowledge comes from training on a very large amount of text,
+which includes the textbooks, tool manuals, research papers and open-source compilers
 listed below. Nothing in this project is new: every technique is a standard one with a
 known origin, given below so that the report can cite the **original sources**, and
-each was checked here by tests rather than taken on trust.
+each was checked by tests rather than taken on trust. Section 24.5 is the study path
+for learning each step yourself. The short statement handed in with the project is in
+the report's Appendix C; give the same answer at the defence (quiz D.8).
 
 ### 24.2 Books
 - **Aho, Lam, Sethi, Ullman, *Compilers: Principles, Techniques, and Tools*, 2nd ed.,
@@ -1614,6 +1749,37 @@ each was checked here by tests rather than taken on trust.
 | Linear-scan allocation | M. Poletto and V. Sarkar, "Linear Scan Register Allocation", *ACM TOPLAS* 21(5), 1999 |
 | Rematerialisation | P. Briggs, K. D. Cooper and L. Torczon, "Rematerialization", *PLDI*, 1992 |
 | FNV-1a hash | G. Fowler, L. C. Noll and K.-P. Vo, 1991 |
+| Thompson's construction (regex → NFA) | K. Thompson, "Regular Expression Search Algorithm", *CACM* 11(6), 1968 |
+| Subset construction (NFA → DFA) | M. O. Rabin and D. Scott, "Finite Automata and Their Decision Problems", *IBM Journal of Research and Development* 3(2), 1959 |
+
+### 24.5 A study path: how to learn each step
+
+Learn the stages in the order the compiler runs them. For each step: read the source,
+then read our code for that stage, then do the exercise. The times are rough estimates
+for someone who knows C.
+
+| Step | Study | Then read our code | Exercise (check with the quiz) | Time |
+|---|---|---|---|---|
+| 0. C tools | Makefile Tutorial; Valgrind Quick Start; Beej's GDB guide | `Makefile`, `tests/run_tests.sh` | `make`, `make test`, `make memcheck` | 2 h |
+| 1. What a compiler is | Dragon Book ch. 1; Crafting Interpreters ch. 2 ("A Map of the Territory") | `src/main.c`, guide 1 | name the stages and their outputs | 1 h |
+| 2. JSON | RFC 8259 (short); json.org diagrams | `tests/valid/`, guide 4 | write a valid and an invalid file | 1 h |
+| 3. Scanning | Dragon Book 3.1 to 3.5; flex manual "Patterns" and "Matching"; Crafting Interpreters ch. 4 | `src/lexer.l`, guide 5 | `--tokens`; explain longest match on `01` | 4 h |
+| 4. Automata | Dragon Book 3.6 to 3.9 | guide 5.9 | draw the NFA and DFA for `{INT}` | 2 h |
+| 5. Grammars | Dragon Book 4.1 to 4.4; Crafting Interpreters ch. 5 | guide 4.2, 6.1 | FIRST and FOLLOW of the JSON rules | 3 h |
+| 6. LR parsing, Bison | Dragon Book 4.5 to 4.9; Bison manual "Infix Calc", "Precedence", "Algorithm", "Error Recovery" | `src/parser.y`, `build/parser.output`, guide 6 | trace `{ "a": 1 }` with `JSONC_TRACE=1` | 6 h |
+| 7. AST | Crafting Interpreters ch. 5; Dragon Book 5.3 | `include/ast.h`, `src/ast.c`, guide 7 | `--ast`; draw a tree by hand | 2 h |
+| 8. Symbol tables, types | Dragon Book 2.7, 6.3, 6.5; Crafting Interpreters ch. 20 (hash tables) | `src/symtab.c`, `src/sema.c`, guide 8 | write the type rule of `?:` | 4 h |
+| 9. IR, folding | Dragon Book 6.1; Wikipedia "Constant folding"; Goldberg (floating point) | `src/ir.c`, `src/eval.c`, guide 9 and 10 | why is `x + 0` not folded? | 3 h |
+| 10. TAC | Dragon Book 6.2, 6.6 | `src/tac.c`, guide 12 | lower `a && b` by hand | 2 h |
+| 11. Blocks, CFG, liveness | Dragon Book 8.4, 9.2 | `src/cfg.c`, guide 13 | find the leaders in a `--tac` listing | 3 h |
+| 12. Optimisation | Dragon Book 8.5, 8.7; Cooper and Torczon ch. 8 | `src/opt.c`, guide 14 | compare `-O0` and `-O1` TAC | 4 h |
+| 13. Sethi-Ullman | Dragon Book 8.10; Sethi and Ullman (1970) | `ir.c` labels, guide 11 | label `(a+b)*(c+d)` | 2 h |
+| 14. Register allocation | Dragon Book 8.8; Poletto and Sarkar (1999); Appel ch. 11 | `src/regalloc.c`, guide 15 | allocate 3 intervals with 2 registers | 3 h |
+| 15. Run time, code generation | Dragon Book 7.1 to 7.2, 8.1 to 8.6; Crafting Interpreters ch. 24 | `src/codegen.c`, `src/vm.c`, Appendix A, guide 16 and 17 | hand-write a JSM program | 4 h |
+| 16. Testing | JSONTestSuite; "Parsing JSON is a Minefield" | `tests/`, guide 20 | add a test | 2 h |
+
+About 50 hours in total. If time is short, do steps 3, 5, 6, 8 and 12 first: they are
+the front end (the main focus) and the optimisations (a required deliverable).
 
 ---
 
@@ -1625,7 +1791,9 @@ each was checked here by tests rather than taken on trust.
 | **AST** | abstract syntax tree: the structure of the program without punctuation |
 | **basic block** | instructions that always run together from first to last |
 | **CFG** | control-flow graph: basic blocks and the possible jumps between them |
-| **conflict** (Bison) | a place where the grammar allows two parses; we have none |
+| **conflict** (Bison) | a parser state where two actions are possible; ours are all resolved by precedence (6.9) |
+| **DFA / NFA** | deterministic / nondeterministic finite automaton: the machines Flex builds from regular expressions (5.9) |
+| **error recovery** | continuing to parse after a syntax error to find more errors; ours is panic mode (6.7) |
 | **CSE** | common subexpression elimination: compute a repeated value once |
 | **DAG** | directed acyclic graph: a tree where nodes can be shared |
 | **DCE** | dead code elimination: remove instructions whose result is never used |
@@ -1638,6 +1806,7 @@ each was checked here by tests rather than taken on trust.
 | **lookahead** | the next token, which the parser looks at before deciding |
 | **lowering** | translating to a lower-level representation (AST → IR → TAC → JSM) |
 | **LVN** | local value numbering: finds equal values inside a basic block |
+| **panic mode** | error recovery that skips tokens until one that can follow the broken part |
 | **peephole** | optimising a few neighbouring instructions at a time |
 | **rematerialisation** | recomputing a cheap value instead of keeping it in a register |
 | **scope** | the region where a name is defined; here, one object |
@@ -1649,16 +1818,53 @@ each was checked here by tests rather than taken on trust.
 
 ---
 
-## 26. What is left for the group
+## 26. How the project was produced, step by step
 
-- **The report** (6 to 10 pages). Sections 1 to 3 and 21 of this guide are its
-  backbone; section 24.4 gives the references.
-- **The defence slides** (at most 7). A suggested order: the problem and an example; the
-  pipeline; the front end (grammar, precedence, error positions); semantic rules;
-  optimisation and Sethi-Ullman with the `--stats` numbers; testing; what was hard.
-  `docs/JSONC_team_kickoff.pptx` is the older kickoff deck, made before the decisions.
-- **Course module numbers** in section 22 (task T5).
-- **Ask the lecturer** whether the depth of the back-end topics is what they expect.
-- **Practise the demo:** `--tokens`, `--ast`, an error with its position, `--tac`,
-  `--stats` with and without `--no-sethi-ullman`, `--run` with parameters.
-- **Test yourselves** with [QUIZ.md](QUIZ.md).
+This is the record of how the project was built, in order, so that you can explain the
+process and not only the result. Dates are from the git history.
+
+| # | Step | What was done | Result |
+|---|---|---|---|
+| 1 | Repository created (23 Nov 2026) | GitHub repository with a licence (GPL v3) and a one-line README | commit `32b25ec` |
+| 2 | Brief written | The project lead wrote a brief: the project, the pipeline, the deliverables, four open decisions, working rules ("explain before coding", "do not decide for me", "small changes") | the brief became `CONTEXT.md` and `CLAUDE.md` |
+| 3 | Inspection | The folder was inspected before anything was changed | only `LICENSE` and `README.md` existed |
+| 4 | Toolchain check | Versions checked: gcc 15.2.0, make 4.4.1, gdb 17.1, valgrind 3.26.0, git 2.53.0 on Ubuntu 26.04 | flex and bison were missing |
+| 5 | Install | `sudo apt update && sudo apt install -y flex bison` (run by hand, because it needs the password) | flex 2.6.4, bison 3.8.2 |
+| 6 | Skeleton | `src/`, `include/`, `tests/valid/`, `tests/invalid/`, `docs/`, `build/` (ignored), a portable `Makefile` (`all`, `clean`, `test`, `debug`), `tests/run_tests.sh`, `.gitignore`, `README.md` | the layout used to this day |
+| 7 | Smoke test | A throwaway scanner and parser that accepted only `{}`, marked "NOT THE REAL…" in every file, to prove that Flex, Bison, gcc and make work together | `make test`: 5 passed, 3 failed, as expected (the three bigger valid files could not pass yet) |
+| 8 | First build bug | With GCC 15 the generated scanner failed: `implicit declaration of function 'fileno'`. Also `CC ?= gcc` had no effect | `-D_POSIX_C_SOURCE=200809L`; `$(origin CC)` check |
+| 9 | Kickoff deck | An 11-slide deck explaining the task, the pipeline and the open decisions (`docs/JSONC_team_kickoff.pptx`) | commit `9f7cc64` "main frame" (9 Dec) |
+| 10 | Work split | Three ways to split the work were proposed; task briefs T1 to T5 and a lead brief were written, each with steps, a "done when" list and 47 checked tutorial links | commit `0e5d256` "task distributed" (10 Dec); the briefs are now study guides |
+| 11 | The four decisions | Each open decision was presented with its options and trade-offs; the group chose: strict rules, both IRs, register machine + VM, an expression language | recorded in `CONTEXT.md`, explained in section 3 |
+| 12 | Interfaces first | One header per stage in `include/`: what each stage takes and gives | stages could be written and tested one at a time |
+| 13 | Implementation | The stages were written in pipeline order: scanner, parser and AST, symbol table and semantic analysis, IR and folding, TAC, CFG and liveness, optimiser, register allocator, code generator, VM, driver. Each stage has an option (`--tokens` … `--cfg`) to print its output | 5,168 lines of C, Flex and Bison |
+| 14 | Tests with an oracle | A generator script wrote test files and their expected outputs, checked against Python's `json` module and hand-computed values (section 20.2) | valid, invalid and runtime folders |
+| 15 | Differential testing | Every valid test is also run with `-O0`, `-r 3`, `-r 16` and `--no-sethi-ullman` and must give the same output | optimiser and allocator bugs cannot hide |
+| 16 | Measuring | `time` and valgrind's `callgrind` profiler on a generated 2.8 MB file | found the quadratic VM loader and the constant-sharing spills (section 21) |
+| 17 | Fixes | Hash tables in the VM, rematerialised constants, the peephole pass, exact positions inside strings, one message for the size limit, `-O2` by default, `JSONC_TRACE` | 2.8 MB file: from over 2 minutes to about 4 seconds; 7,507 spills to 0 |
+| 18 | Documentation | This guide, the quiz, the JSM reference, README, CONTEXT | commit `cafd995` (14 Dec) |
+| 19 | Error recovery | Panic-mode recovery so one run reports every independent syntax error; two tests with an exact error count; the Bison report file | 91 tests pass; valgrind clean |
+| 20 | Final documents | Word versions of the guide and the quiz, the report draft, the 7-slide defence deck; figures drawn from real compiler output | `docs/*.docx`, `docs/*.pptx` |
+
+**How each stage was checked before moving on.** Build with zero warnings; run the
+stage's print option on the examples; add valid and invalid tests for it; run `make test`
+and `make memcheck`. A stage was only "done" when all of these passed.
+
+**Working method.** Every change was explained before it was written, kept small, and
+tested. Decisions that belong to the group (the language, the rules, the IR, the
+target) were never made by the assistant; it laid out the options and waited.
+
+---
+
+## 27. What is left to do
+
+- **Fill in the members table** on the report's title page: name, matricule and
+  participation out of 10 for each member. To add a row in Word, click in the last cell
+  and press Tab.
+- **Read the AI statement** in the report's Appendix C, and answer the AI question at the
+  defence in the same way (quiz D.8).
+- **Practise the demo** (the speaker notes of the defence slides have a script):
+  `--tokens`, `--ast`, an error with its position, error recovery, `--tac`, `--stats`
+  with and without `--no-sethi-ullman`, `--run` with parameters.
+- **Test yourself** with the quiz until you can answer every question without looking.
+- **Commit and push** the last changes (error recovery, figures, logo, Word documents).

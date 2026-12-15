@@ -26,3 +26,7 @@ vgcore.*
 *.swo
 *~
 .DS_Store
+
+# Document build tools (docs/source)
+docs/source/node_modules/
+docs/source/package-lock.json

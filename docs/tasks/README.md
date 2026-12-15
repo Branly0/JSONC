@@ -5,9 +5,10 @@
 > compiler and links to tutorials for it. Where a brief proposes a convention, the code
 > now decides. In particular, a word that starts with a digit runs until the first
 > character that is not a letter, digit, `_` or `.` (so `0x1F` is one invalid number,
-> reported at its first character). [../GUIDE.md](../GUIDE.md) describes what was built;
-> [../QUIZ.md](../QUIZ.md) has questions to check your understanding. T5 (course mapping
-> and lecturer questions) is still open.
+> reported at its first character). The guide (`../JSONC_Guide.docx`) describes what was
+> built and the quiz (`../JSONC_Quiz.docx`) has questions to check your understanding.
+> The course mapping of T5 is in the guide, section 22. The lecturer cannot be
+> consulted.
 
 Start here. Each task has its own brief in this folder. Read the brief for your task
 and the four sections below, which apply to everyone.

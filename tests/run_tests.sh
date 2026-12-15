@@ -9,7 +9,9 @@
 #                    that the optimiser and the register allocator preserve meaning.
 #   tests/invalid/   must be rejected (exit 1) with an "error:" message.
 #                    NAME.expected (optional) line 1: "LINE:COL" of the first error;
-#                                  line 2 (optional): text the message must contain.
+#                                  line 2 (optional): text the message must contain;
+#                                  line 3 (optional): "count N", the number of errors
+#                                  (checks that error recovery finds them all).
 #   tests/runtime/   must compile (exit 0) but fail when run (exit 3).
 #                    NAME.params as above.
 #
@@ -126,14 +128,18 @@ check_invalid() {
         why="no 'file:line:col: error:' message on stderr"
     fi
     if [ -z "$why" ] && [ -f "$base.expected" ]; then
-        local want_pos want_text got_pos
+        local want_pos want_text want_count got_pos got_count
         want_pos="$(sed -n 1p "$base.expected" | tr -d '[:space:]')"
         want_text="$(sed -n 2p "$base.expected")"
+        want_count="$(sed -n 3p "$base.expected" | sed -n 's/^count[[:space:]]*//p')"
+        got_count="$(grep -cE ':[0-9]+:[0-9]+: error: ' "$TMP/err")"
         got_pos="$(printf '%s\n' "$first" | sed -E 's/^.*:([0-9]+:[0-9]+): error: .*$/\1/')"
         if [ "$got_pos" != "$want_pos" ]; then
             why="first error at $got_pos, expected $want_pos"
         elif [ -n "$want_text" ] && ! printf '%s\n' "$first" | grep -qF -- "$want_text"; then
             why="message does not contain: $want_text"
+        elif [ -n "$want_count" ] && [ "$got_count" != "$want_count" ]; then
+            why="$got_count errors reported, expected $want_count"
         fi
     fi
 }
